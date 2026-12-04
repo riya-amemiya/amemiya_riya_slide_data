@@ -361,8 +361,8 @@ Content-Language: en
 
 - 403や404のように、ステータスコードだけで伝わるなら作らない
 - IANAのレジストリに合う種類があれば、それを使う
-- type URI、title、ステータスコードを必ずドキュメントに書く
-- type URIの先に、解決方法を説明するHTMLを置く
+- typeのURI、title、ステータスコードを必ずドキュメントに書く
+- typeのURIの先に、解決方法を説明するHTMLを置く
 
 ---
 
@@ -417,7 +417,7 @@ const problem = (body: ProblemDetails & { status: number }) =>
 - typeで分岐し、titleやdetailの文字列では分岐しない
 - 知らないtypeと `about:blank` はステータスコードで扱う
 - typeのURIを自動で開きに行かない
-- 入力エラーは `errors` の `pointer` でフォームの項目に対応づける
+- たとえば入力エラーは `errors` の `pointer` でフォームの項目に対応づける
 
 </div>
 <div class="form">
