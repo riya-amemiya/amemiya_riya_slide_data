@@ -99,7 +99,18 @@ if (!res.ok || body.success === false) {
 
 # ドキュメントの形骸化と実装の属人化
 
-- エラーの形をエンドポイントごとにドキュメントへ書く
+<div class="side-by-side">
+  <div class="drift">
+    <div class="head">ドキュメント</div><div></div><div class="head">実装</div>
+    <div class="cell mono">{ "error": … }</div><div class="neq">≠</div><div class="cell mono mark">{ "message": … }</div>
+  </div>
+  <div class="owners">
+    <div class="who">Aさん</div><div class="cell mono">{ "error": … }</div>
+    <div class="who">Bさん</div><div class="cell mono">{ "message": …, "code": … }</div>
+  </div>
+</div>
+
+- エラーの形をエンドポイントごとにドキュメントに書く
 - 実装を変えてもドキュメントは古いまま
 - エラーの形は、エンドポイントを書いた人が毎回決める
 
@@ -119,6 +130,16 @@ if (!res.ok || body.success === false) {
   <div class="era"><div class="date">2016年3月</div><div class="name">RFC 7807</div></div>
   <div class="era-arrow">→</div>
   <div class="era mark"><div class="date">2023年7月</div><div class="name">RFC 9457</div></div>
+</div>
+
+<div class="unify">
+  <div class="eps">
+    <div class="ep mono">GET /users/42</div>
+    <div class="ep mono">POST /orders</div>
+    <div class="ep mono">POST /signup</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="one mono">application/problem+json</div>
 </div>
 
 - エラーの詳細をプログラムが読める形でレスポンスに載せる
@@ -156,8 +177,7 @@ Content-Language: en
   <div class="part mark">ボディ</div><div class="text">このAPIのクライアント</div><div class="text">拒否された理由と残高</div>
 </div>
 
-- 問題の種類はURIで識別する
-- ボディに書くのはAPIの利用者に向けた詳細
+- ステータスコードだけでは伝わらない詳細をボディに書く
 
 ---
 
@@ -173,9 +193,9 @@ Content-Language: en
   <div class="group two">問題の種類ごとに決まる</div>
   <div class="name mono">type</div><div class="text">問題の種類を識別するURI</div>
   <div class="name mono">title</div><div class="text">問題の種類の短い要約</div>
-  <div class="group two">発生ごとに変わる</div>
-  <div class="name mono">detail</div><div class="text">この発生についての説明</div>
-  <div class="name mono">instance</div><div class="text">この発生を識別するURI</div>
+  <div class="group two">エラーが起きるたびに変わる</div>
+  <div class="name mono">detail</div><div class="text">今回のエラーの説明</div>
+  <div class="name mono">instance</div><div class="text">今回のエラーを識別するURI</div>
   <div class="group">HTTPと同じ値</div>
   <div class="name mono">status</div><div class="text">HTTPのステータスコード</div>
 </div>
@@ -184,7 +204,13 @@ Content-Language: en
 
 # type
 
-- httpsのURIなら、開くとその問題のドキュメントが見られる
+<div class="uris">
+  <div class="cell mono">https://example.com/probs/out-of-credit</div><div class="arrow">→</div><div class="text">開くとドキュメント</div>
+  <div class="cell mono">tag:example@example.org,2021-09-17:OutOfLuck</div><div class="arrow">→</div><div class="text">開けない</div>
+  <div class="cell dashed">省略</div><div class="arrow">→</div><div class="text mono">about:blank</div>
+</div>
+
+- httpsのURIなら、開くと問題の種類ごとのドキュメントが見られる
 - tag URIのような開けないURIも使える
 - あとから開けるURIに変えると、typeが変わって別の種類になる
 - typeを省略すると `about:blank` になる
@@ -212,39 +238,37 @@ Content-Language: en
   <div class="name mono">title</div>
   <div class="value mono">"You do not have enough credit."<span class="note">種類ごとに同じ</span></div>
   <div class="name mono">detail</div>
-  <div class="value mono">"Your current balance is 30, but that costs 50."<span class="note">発生ごとに変わる</span></div>
+  <div class="value mono">"Your current balance is 30, but that costs 50."<span class="note">エラーのたびに変わる</span></div>
 </div>
 
 - titleを変えてよいのはAccept-Languageに合わせた翻訳だけ
-- detailにはクライアントが問題を直すための説明を書く
+- detailには、クライアントが問題に対処するための説明を書く
 
 ---
 
 # instance
 
-```json
-"instance": "/account/12345/msgs/abc"
-```
+<div class="occurrences">
+  <div></div><div class="head mono">type</div><div class="head mono">instance</div>
+  <div class="who">1回目</div><div class="cell mono">…/probs/out-of-credit</div><div class="cell mono mark">/account/12345/msgs/abc</div>
+  <div class="who">2回目</div><div class="cell mono">…/probs/out-of-credit</div><div class="cell mono mark">/account/12345/msgs/xyz</div>
+</div>
 
-- 問い合わせを受けたとき、どの発生の話かを特定できる
-- 開けるURIなら、この発生の詳細を取得できる
+- 問い合わせを受けたとき、どのエラーの話かを特定できる
+- 開けるURIなら、そのエラーの詳細を取得できる
 - 開けないURIなら、サーバーだけが意味を知るIDとして使う
 
 ---
 
 # status
 
-```http
-HTTP/1.1 403 Forbidden
-Content-Type: application/problem+json
+<div class="relay">
+  <div></div><div class="node-name">サーバー</div><div></div><div class="node-name">中継、キャッシュ</div><div></div><div class="node-name">クライアント</div>
+  <div class="row-name">ステータスコード</div><div class="cell mono">403</div><div class="arrow">→</div><div class="cell dashed">書き換わることがある</div><div class="arrow">→</div><div class="cell dashed">書き換え後の値</div>
+  <div class="row-name">ボディ</div><div class="cell mono">"status": 403</div><div class="arrow">→</div><div class="cell mono">"status": 403</div><div class="arrow">→</div><div class="cell mono mark">"status": 403</div>
+</div>
 
-{
-  "type": "https://example.com/probs/out-of-credit",
-  "status": 403
-}
-```
-
-- 実際のステータスコードと必ず同じ値にする
+- サーバーが返すステータスコードと必ず同じ値にする
 - 中継やキャッシュでステータスコードが変わっても元の値がわかる
 - ボディだけを保存しても元の値がわかる
 
@@ -269,7 +293,7 @@ Content-Type: application/problem+json
 }
 ```
 
-- 標準プロパティのほかに、問題の種類ごとに足すプロパティ
+- 標準の5つ以外に、問題の種類ごとに足すメンバー
 - `balance` は残高、`accounts` は入金できる口座へのリンク
 - クライアントはdetailを解析せずに値を受け取れる
 
@@ -327,18 +351,18 @@ Content-Type: application/problem+json
 
 </div>
 
-- 同じ種類の問題は `errors` にまとめる
+- 同じ種類の問題は `errors` のような拡張メンバーにまとめる
 - `pointer` はリクエストの中の場所をJSON Pointerで指す
-- 種類が違う問題が重なったら、一番急ぎか重要な1つだけ返す
+- 種類が違う問題が重なったら、いちばん重要、または緊急な1つだけ返す
 
 ---
 
 # 新しい問題の種類を作るとき
 
-- PUTへの403のように、ステータスコードで足りるなら作らない
+- 403や404のように、ステータスコードだけで伝わるなら作らない
 - IANAのレジストリに合う種類があれば、それを使う
-- type URI、title、ステータスコードを必ずドキュメントに書く
-- type URIの先に、解決方法を説明するHTMLを置く
+- typeのURI、title、ステータスコードを必ずドキュメントに書く
+- typeのURIの先に、解決方法を説明するHTMLを置く
 
 ---
 
@@ -374,18 +398,41 @@ const problem = (body: ProblemDetails & { status: number }) =>
 # バックエンドで守ること
 
 - スタックトレースのような実装の内部情報を返さない
-- typeとinstanceは絶対URIで書く
+- typeとinstanceは、できるだけ絶対URIで書く
 - 既存のAPIはAcceptヘッダーを見て新旧の形を返し分ける
+
+<div class="negotiate">
+  <div class="cell mono">Accept: application/json</div><div class="arrow">→</div><div class="cell mono">{ "error": … }</div>
+  <div class="cell mono">Accept: application/problem+json</div><div class="arrow">→</div><div class="cell mono mark">{ "type": …, "title": … }</div>
+</div>
 
 ---
 
 # フロントエンドで守ること
 
+<div class="split">
+<div>
+
 - Content-Typeが `application/problem+json` か確かめてから読む
 - typeで分岐し、titleやdetailの文字列では分岐しない
 - 知らないtypeと `about:blank` はステータスコードで扱う
 - typeのURIを自動で開きに行かない
-- 入力エラーは `errors` の `pointer` でフォームの項目に対応づける
+- たとえば入力エラーは `errors` の `pointer` でフォームの項目に対応づける
+
+</div>
+<div class="form">
+  <div class="field">
+    <div class="label mono">#/age</div>
+    <div class="input mono">42.3</div>
+    <div class="error">must be a positive integer</div>
+  </div>
+  <div class="field">
+    <div class="label mono">#/profile/color</div>
+    <div class="input mono">yellow</div>
+    <div class="error">must be 'green', 'red' or 'blue'</div>
+  </div>
+</div>
+</div>
 
 ---
 
