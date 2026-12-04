@@ -210,7 +210,7 @@ Content-Language: en
   <div class="cell dashed">省略</div><div class="arrow">→</div><div class="text mono">about:blank</div>
 </div>
 
-- httpsのURIなら、開くとその問題の種類のドキュメントが見られる
+- httpsのURIなら、開くと問題の種類ごとのドキュメントが見られる
 - tag URIのような開けないURIも使える
 - あとから開けるURIに変えると、typeが変わって別の種類になる
 - typeを省略すると `about:blank` になる
@@ -268,7 +268,7 @@ Content-Language: en
   <div class="row-name">ボディ</div><div class="cell mono">"status": 403</div><div class="arrow">→</div><div class="cell mono">"status": 403</div><div class="arrow">→</div><div class="cell mono mark">"status": 403</div>
 </div>
 
-- 実際のステータスコードと必ず同じ値にする
+- サーバーが返すステータスコードと必ず同じ値にする
 - 中継やキャッシュでステータスコードが変わっても元の値がわかる
 - ボディだけを保存しても元の値がわかる
 
@@ -351,9 +351,9 @@ Content-Language: en
 
 </div>
 
-- 同じ種類の問題は `errors` にまとめる
+- 同じ種類の問題は `errors` のような拡張メンバーにまとめる
 - `pointer` はリクエストの中の場所をJSON Pointerで指す
-- 種類が違う問題が重なったら、いちばん重要か緊急な1つだけ返す
+- 種類が違う問題が重なったら、いちばん重要、または緊急な1つだけ返す
 
 ---
 
@@ -403,7 +403,7 @@ const problem = (body: ProblemDetails & { status: number }) =>
 
 <div class="negotiate">
   <div class="cell mono">Accept: application/json</div><div class="arrow">→</div><div class="cell mono">{ "error": … }</div>
-  <div class="cell mono">Accept: application/problem+json</div><div class="arrow">→</div><div class="cell mono mark">application/problem+json</div>
+  <div class="cell mono">Accept: application/problem+json</div><div class="arrow">→</div><div class="cell mono mark">{ "type": …, "title": … }</div>
 </div>
 
 ---
