@@ -534,6 +534,10 @@ code {
   color: #e5484d;
 }
 
+.slidev-layout .split .code-sm {
+  --code-block-width: max-content;
+}
+
 .slidev-layout .rfc-dump {
   --code-block-width: 900px;
   --code-font-size: 8px;

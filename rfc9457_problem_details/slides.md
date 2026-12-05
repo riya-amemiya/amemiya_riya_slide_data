@@ -894,17 +894,18 @@ detailには、デバッグ用の情報ではなく、クライアントが問�
 # instance
 
 <div class="occurrences">
-  <div></div><div class="head mono">type</div><div class="head mono">instance</div>
-  <div class="who">1回目</div><div class="cell mono">…/probs/out-of-credit</div><div class="cell mono mark">/account/12345/msgs/abc</div>
-  <div class="who">2回目</div><div class="cell mono">…/probs/out-of-credit</div><div class="cell mono mark">/account/12345/msgs/xyz</div>
+  <div></div><div class="head">type<br>問題の種類</div><div class="head">instance<br>起きた1回</div>
+  <div class="who">Aさん</div><div class="cell mono">…/probs/out-of-credit</div><div class="cell mono mark">/account/12345/msgs/abc</div>
+  <div class="who">Bさん</div><div class="cell mono">…/probs/out-of-credit</div><div class="cell mono mark">/account/67890/msgs/xyz</div>
 </div>
 
-- 問い合わせを受けたとき、どのエラーの話かを特定できる
+- typeは同じ残高不足でも、instanceは起きるたびに違う
+- 問い合わせでinstanceを聞けば、どの1回のエラーかがわかる
 
 <!--
-instanceは今回のエラーを識別するURIです。
-同じ残高不足でも、1回目と2回目でinstanceは違います。
-ユーザーから問い合わせを受けたときに、どのエラーの話なのかを特定できます。
+typeが問題の種類を表すのに対して、instanceは、その問題が起きた1回を表すURIです。
+AさんとBさんが同じ残高不足になったとき、typeは同じですが、instanceはそれぞれ違います。
+ユーザーから問い合わせを受けたら、画面に出ていたinstanceを聞けば、どの1回のエラーの話かがわかります。
 -->
 
 ---
@@ -1044,11 +1045,12 @@ ageが正の整数でないことと、colorが選べない色であることが
 
 <!--
 ここからは、フロントエンドとバックエンドの境界でどう運用するかの話です。
+コードはTypeScriptで、バックエンドはHono、フロントエンドはReactとReact Hook Formを例にします。
 -->
 
 ---
 
-# バックエンドの実装
+# レスポンスを作る関数を1つにする
 
 ```ts
 type ProblemDetails = {
@@ -1070,42 +1072,201 @@ const problem = (body: ProblemDetails & { status: number }) =>
 - ステータスコードと `status` を同じ値から作る
 
 <!--
-バックエンドでは、こうしたヘルパーを1つ用意しておきます。
+まず、ボディの型と、レスポンスを作る関数を1つ用意します。
 レスポンスのステータスコードとボディのstatusを、同じbody.statusから作っています。
 こうしておけば、2つの値がずれることはありません。
 -->
 
 ---
 
-# バックエンドで守ること
+# typeの一覧を共有する
 
-- スタックトレースのような実装の内部情報を返さない
-- 既存のAPIはAcceptヘッダーを見て新旧の形を返し分ける
+<div class="code-sm">
+
+```ts
+// packages/problem/index.ts
+export const problemTypes = {
+  outOfCredit: "https://example.com/probs/out-of-credit",
+  validation: "https://example.net/validation-error",
+} as const;
+
+type ProblemType = (typeof problemTypes)[keyof typeof problemTypes];
+
+export class ProblemError extends Error {
+  constructor(
+    readonly body: ProblemDetails & {
+      type: ProblemType | "about:blank";
+      status: number;
+    },
+  ) {
+    super(body.title);
+  }
+}
+```
+
+</div>
+
+- typeの文字列とエラーのクラスを、バックエンドとフロントエンドで同じものにする
+- 一覧にないtypeは型エラーになる
+
+<!--
+次に、typeの一覧を1か所にまとめます。
+モノレポなら共通のパッケージに置いて、バックエンドとフロントエンドの両方から読み込みます。
+typeを文字列で直に書かないので、打ち間違えると型チェックで止まります。
+ProblemErrorも同じパッケージに置いて、どちらの側でも同じクラスでエラーを扱います。
+-->
+
+---
+
+# 例外を1か所で変換する
+
+<div class="code-sm">
+
+```ts
+app.use(requestId());
+
+app.onError((err, c) => {
+  const instance = `urn:uuid:${c.get("requestId")}`;
+  if (err instanceof ProblemError) {
+    return problem({ ...err.body, instance });
+  }
+  console.error(instance, err);
+  return problem({
+    type: "about:blank",
+    title: "Internal Server Error",
+    status: 500,
+    instance,
+  });
+});
+
+throw new ProblemError({ type: problemTypes.outOfCredit, status: 403, balance: 30 });
+```
+
+</div>
+
+- ハンドラーは `ProblemError` を投げるだけ
+- 想定外の例外は500の `about:blank` にして、中身はログにだけ出す
+- instanceにリクエストIDを入れて、問い合わせとログを突き合わせる
+
+<!--
+バックエンドでは、レスポンスの形を作る場所を1か所にします。
+Honoならapp.onErrorです。
+各ハンドラーはProblemErrorを投げるだけで、レスポンスを組み立てません。
+想定外の例外は500のabout:blankにして、スタックトレースはレスポンスに入れずログにだけ出します。
+RFCのセキュリティの節でも、実装の内部情報は攻撃の手がかりになるとして注意しています。
+instanceにはリクエストIDを入れておきます。
+ユーザーから問い合わせが来たら、画面に出たinstanceでログを検索できます。
+-->
+
+---
+
+# 既存のAPIを移行する
 
 <div class="negotiate">
   <div class="cell mono">Accept: application/json</div><div class="arrow">→</div><div class="cell mono">{ "error": … }</div>
   <div class="cell mono">Accept: application/problem+json</div><div class="arrow">→</div><div class="cell mono mark">{ "type": …, "title": … }</div>
 </div>
 
+- Acceptヘッダーを見て新旧の形を返し分ける
+
 <!--
-バックエンドで気をつけることは2つです。
-1つめは、スタックトレースのような実装の内部情報を返さないことです。
-RFCのセキュリティの節でも、攻撃の手がかりになるとして注意しています。
-2つめは既存のAPIの移行です。
-Acceptヘッダーでapplication/problem+jsonを求めたクライアントにだけ新しい形を返せば、古いクライアントを壊さずに切り替えられます。
+すでに動いているAPIは、いきなり形を変えると古いクライアントが壊れます。
+Acceptヘッダーでapplication/problem+jsonを求めたクライアントにだけ新しい形を返せば、クライアントを1つずつ切り替えられます。
 -->
 
 ---
 
-# フロントエンドで守ること
+# fetchを1か所で包む
+
+<div class="code-sm">
+
+```ts
+export const post = async (path: string, body: unknown) => {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, application/problem+json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (res.headers.get("Content-Type")?.startsWith("application/problem+json")) {
+    throw new ProblemError({ type: "about:blank", status: res.status, ...(await res.json()) });
+  }
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return res.json();
+};
+```
+
+</div>
+
+- Content-Typeを確かめてから `ProblemError` にする
+- typeとstatusがないときは `about:blank` とステータスコードで埋める
+
+<!--
+フロントエンドでは、fetchを包む関数を1つ用意します。
+Acceptにapplication/problem+jsonを入れてリクエストし、Content-Typeを確かめてから読みます。
+problem+jsonなら、バックエンドと同じProblemErrorにして投げます。
+typeを省略したときはabout:blankとして扱う決まりなので、ここで埋めておきます。
+statusがないときはステータスコードの値を使います。
+-->
+
+---
+
+# 画面ではtypeで分岐する
+
+<div class="code-sm">
+
+```ts
+try {
+  await post("/purchase", { item: 123456, quantity: 2 });
+} catch (e) {
+  if (!(e instanceof ProblemError)) throw e;
+  switch (e.body.type) {
+    case problemTypes.outOfCredit:
+      showTopUp(e.body.balance);
+      break;
+    case problemTypes.validation:
+      showFieldErrors(e.body.errors);
+      break;
+    default:
+      showErrorFor(e.body.status);
+  }
+}
+```
+
+</div>
+
+- titleやdetailの文字列では分岐しない
+- 知らないtypeと `about:blank` はステータスコードで扱う
+
+<!--
+画面のコードでは、ProblemErrorを受け取ってtypeで分岐します。
+残高不足なら、拡張メンバーのbalanceを使って入金の画面を出します。
+titleは翻訳されることがあり、detailは毎回変わるので、分岐には使いません。
+知らないtypeやabout:blankは、ステータスコードを見て扱います。
+最初に見た??の連鎖は、もう要りません。
+-->
+
+---
+
+# 入力エラーをフォームに出す
 
 <div class="split">
-<div>
+<div class="code-sm">
 
-- Content-Typeが `application/problem+json` か確かめてから読む
-- typeで分岐し、titleやdetailの文字列では分岐しない
-- 知らないtypeと `about:blank` はステータスコードで扱う
-- たとえば入力エラーは `errors` の `pointer` でフォームの項目に対応づける
+```ts
+const { setError } = useForm<Form>();
+
+const showFieldErrors = (errors: { detail: string; pointer: string }[]) => {
+  for (const { detail, pointer } of errors) {
+    const name = pointer.slice(2).replaceAll("/", ".");
+    setError(name as FieldPath<Form>, { message: detail });
+  }
+};
+```
 
 </div>
 <div class="form">
@@ -1122,49 +1283,12 @@ Acceptヘッダーでapplication/problem+jsonを求めたクライアントに�
 </div>
 </div>
 
-<!--
-フロントエンドでは、まずContent-Typeがapplication/problem+jsonかを確かめてから読みます。
-分岐にはtypeを使い、titleやdetailの文字列では分岐しません。
-titleは翻訳されることがあり、detailは毎回変わるからです。
-知らないtypeやabout:blankは、ステータスコードを見て扱います。
-入力エラーなら、右の図のようにpointerを使ってフォームの項目にエラーを出せます。
--->
-
----
-
-# フロントエンドの実装
-
-<div class="code-sm">
-
-```ts
-const res = await fetch("/purchase", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    Accept: "application/json, application/problem+json",
-  },
-  body: JSON.stringify({ item: 123456, quantity: 2 }),
-});
-
-if (res.headers.get("Content-Type")?.startsWith("application/problem+json")) {
-  const problem: ProblemDetails = await res.json();
-  switch (problem.type ?? "about:blank") {
-    case "https://example.com/probs/out-of-credit":
-      showTopUp(problem);
-      break;
-    default:
-      showErrorFor(res.status);
-  }
-}
-```
-
-</div>
+- `#/profile/color` を `profile.color` に変えて、その項目にエラーを出す
 
 <!--
-コードにすると、こうなります。
-Acceptにapplication/problem+jsonを入れてリクエストし、Content-Typeを確かめてから読みます。
-typeで分岐して、残高不足なら入金の画面を出し、それ以外はステータスコードで扱います。
-最初に見た??の連鎖は、もう要りません。
+入力エラーは、errorsのpointerをフォームの項目名に変えて出します。
+React Hook Formの項目名はprofile.colorのようにドットでつなぐので、先頭の#/を外してスラッシュをドットに置き換えます。
+あとはsetErrorにdetailを渡せば、右の図のようにそれぞれの項目の下にエラーが出ます。
 -->
 
 ---
