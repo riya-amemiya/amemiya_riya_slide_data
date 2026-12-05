@@ -533,3 +533,14 @@ code {
   font-size: 0.75em;
   color: #e5484d;
 }
+
+.slidev-layout .rfc-dump {
+  --code-block-width: 900px;
+  --code-font-size: 8px;
+}
+.slidev-layout .rfc-dump pre.shiki,
+.slidev-layout .rfc-dump pre.shiki code {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.3;
+}
