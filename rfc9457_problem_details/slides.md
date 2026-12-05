@@ -1039,65 +1039,62 @@ ageが正の整数でないことと、colorが選べない色であることが
 ---
 
 <p class="lead-q">
-フロントエンドとバックエンドの境界で<br>どう運用する？
+既存のAPIはすぐには変えられない<br>それでも明日からできることは？
 </p>
 
 <!--
-ここからは、フロントエンドとバックエンドの境界でどう運用するかの話です。
+とはいえ、動いているAPIのエラーの形を、明日すべて変えられる会社はほとんどないと思います。
+ここからは、いまのAPIを抱えたままでRFC 9457を実務に取り入れる方法を3つ提案します。
 コードはTypeScriptで、バックエンドはHono、フロントエンドはReactとReact Hook Formを例にします。
 -->
 
 ---
 
-# レスポンスを作る関数を1つにする
+# 形を変えずに考え方を取り入れる
 
-```ts
-type ProblemDetails = {
-  type?: string;
-  title?: string;
-  status?: number;
-  detail?: string;
-  instance?: string;
-  [extension: string]: unknown;
-};
-
-const problem = (body: ProblemDetails & { status: number }) =>
-  new Response(JSON.stringify(body), {
-    status: body.status,
-    headers: { "Content-Type": "application/problem+json" },
-  });
-```
-
-- ステータスコードと `status` を同じ値から作る
+<div class="roles">
+  <div class="head">RFC 9457</div><div class="head">考え方</div><div class="head">既存のJSONでやること</div>
+  <div class="part mono">type</div><div class="text">種類を識別子で見分ける</div><div class="text">変わらないエラーコードをすべてのエラーに付ける</div>
+  <div class="part mono">detail</div><div class="text">文章を解析させない</div><div class="text">画面で使う値は専用のフィールドで返す</div>
+  <div class="part mono">instance</div><div class="text">起きた1回を識別する</div><div class="text">リクエストIDをボディに入れる</div>
+  <div class="part">拡張メンバー</div><div class="text">知らないものは無視する</div><div class="text">フィールドが増えても壊れないクライアントにする</div>
+</div>
 
 <!--
-まず、ボディの型と、レスポンスを作る関数を1つ用意します。
-レスポンスのステータスコードとボディのstatusを、同じbody.statusから作っています。
-こうしておけば、2つの値がずれることはありません。
+1つめは、レスポンスの形は今のままで、考え方だけを取り入れることです。
+typeの考え方は、エラーの種類を識別子で見分けることでした。
+既存のJSONでも、メッセージの文字列ではなく、変わらないエラーコードをすべてのエラーに付ければ同じことができます。
+detailを解析させないという考え方は、画面で使う値を専用のフィールドで返すことで取り入れられます。
+instanceの代わりに、リクエストIDをボディに入れます。
+そしてクライアントは、知らないフィールドが増えても壊れないように書いておきます。
+ここまでは、エラーの形を変えなくてもできます。
 -->
 
 ---
 
-# typeの一覧を共有する
+# typeの一覧を先に決める
 
-<div class="code-sm">
+<div class="code-xs">
 
 ```ts
 // packages/problem/index.ts
 export const problemTypes = {
   outOfCredit: "https://example.com/probs/out-of-credit",
+  outOfStock: "https://example.com/probs/out-of-stock",
   validation: "https://example.net/validation-error",
 } as const;
 
-type ProblemType = (typeof problemTypes)[keyof typeof problemTypes];
+export type ProblemDetails = {
+  type: (typeof problemTypes)[keyof typeof problemTypes] | "about:blank";
+  title?: string;
+  status: number;
+  detail?: string;
+  instance?: string;
+  [extension: string]: unknown;
+};
 
 export class ProblemError extends Error {
-  constructor(
-    readonly body: ProblemDetails & {
-      type: ProblemType | "about:blank";
-      status: number;
-    },
-  ) {
+  constructor(readonly body: ProblemDetails) {
     super(body.title);
   }
 }
@@ -1105,95 +1102,78 @@ export class ProblemError extends Error {
 
 </div>
 
-- typeの文字列とエラーのクラスを、バックエンドとフロントエンドで同じものにする
+- バックエンドとフロントエンドが同じ一覧を使う
 - 一覧にないtypeは型エラーになる
 
 <!--
-次に、typeの一覧を1か所にまとめます。
+2つめと3つめの準備として、typeの一覧を先に決めておきます。
+APIがまだ古い形を返していても、問題の種類に名前を付けることはできます。
 モノレポなら共通のパッケージに置いて、バックエンドとフロントエンドの両方から読み込みます。
 typeを文字列で直に書かないので、打ち間違えると型チェックで止まります。
-ProblemErrorも同じパッケージに置いて、どちらの側でも同じクラスでエラーを扱います。
 -->
 
 ---
 
-# 例外を1か所で変換する
+# フロントエンドで先に形を揃える
 
-<div class="code-sm">
-
-```ts
-app.use(requestId());
-
-app.onError((err, c) => {
-  const instance = `urn:uuid:${c.get("requestId")}`;
-  if (err instanceof ProblemError) {
-    return problem({ ...err.body, instance });
-  }
-  console.error(instance, err);
-  return problem({
-    type: "about:blank",
-    title: "Internal Server Error",
-    status: 500,
-    instance,
-  });
-});
-
-throw new ProblemError({ type: problemTypes.outOfCredit, status: 403, balance: 30 });
-```
-
+<div class="unify">
+  <div class="eps">
+    <div class="ep mono">{ "error": … }</div>
+    <div class="ep mono">{ "message": …, "code": 1001 }</div>
+    <div class="ep mono">application/problem+json</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="one mono">ProblemDetails</div>
 </div>
 
-- ハンドラーは `ProblemError` を投げるだけ
-- 想定外の例外は500の `about:blank` にして、中身はログにだけ出す
-- instanceにリクエストIDを入れて、問い合わせとログを突き合わせる
+- レスポンスを受け取った直後に、どの形も `ProblemDetails` に変換する
+- 最初に見た `??` の連鎖は、変換する関数の中だけになる
+- バックエンドが新しい形を返すようになったら、変換を消すだけ
 
 <!--
-バックエンドでは、レスポンスの形を作る場所を1か所にします。
-Honoならapp.onErrorです。
-各ハンドラーはProblemErrorを投げるだけで、レスポンスを組み立てません。
-想定外の例外は500のabout:blankにして、スタックトレースはレスポンスに入れずログにだけ出します。
-RFCのセキュリティの節でも、実装の内部情報は攻撃の手がかりになるとして注意しています。
-instanceにはリクエストIDを入れておきます。
-ユーザーから問い合わせが来たら、画面に出たinstanceでログを検索できます。
+2つめは、フロントエンドの中だけを先にRFC 9457にすることです。
+バックエンドが古い形を返していても、レスポンスを受け取った直後にProblemDetailsへ変換します。
+画面のコードは、最初からProblemDetailsだけを相手にします。
+最初に見た??の連鎖は、変換する関数の中だけに残ります。
+あとでバックエンドがproblem+jsonを返すようになったら、その変換を消すだけで済みます。
+画面のコードは書き直しません。
 -->
 
 ---
 
-# fetchを1か所で包む
+# 古い形を変換する
 
 <div class="code-sm">
 
 ```ts
-export const post = async (path: string, body: unknown) => {
-  const res = await fetch(path, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json, application/problem+json",
-    },
-    body: JSON.stringify(body),
-  });
+const legacyTypes: Record<number, ProblemDetails["type"]> = {
+  1001: problemTypes.outOfStock,
+};
+
+export const toProblem = async (res: Response): Promise<ProblemDetails> => {
+  const body = await res.json();
   if (res.headers.get("Content-Type")?.startsWith("application/problem+json")) {
-    throw new ProblemError({ type: "about:blank", status: res.status, ...(await res.json()) });
+    return { type: "about:blank", status: res.status, ...body };
   }
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
-  }
-  return res.json();
+  return {
+    type: legacyTypes[body.code] ?? "about:blank",
+    title: body.error ?? body.message ?? body.errors?.[0]?.msg,
+    status: res.status,
+  };
 };
 ```
 
 </div>
 
-- Content-Typeを確かめてから `ProblemError` にする
-- typeとstatusがないときは `about:blank` とステータスコードで埋める
+- 古いエラーコードをtypeに対応づける
+- 対応がないエラーは `about:blank` にして、ステータスコードで扱う
 
 <!--
-フロントエンドでは、fetchを包む関数を1つ用意します。
-Acceptにapplication/problem+jsonを入れてリクエストし、Content-Typeを確かめてから読みます。
-problem+jsonなら、バックエンドと同じProblemErrorにして投げます。
-typeを省略したときはabout:blankとして扱う決まりなので、ここで埋めておきます。
-statusがないときはステータスコードの値を使います。
+変換する関数はこうなります。
+Content-Typeがapplication/problem+jsonなら、ボディをそのまま使います。
+古い形なら、エラーコードの1001を在庫切れのtypeに対応づけます。
+対応を書いていないエラーはabout:blankにしておけば、ステータスコードで扱えます。
+対応は一度に全部書かなくても、画面で分岐したいものから足していけます。
 -->
 
 ---
@@ -1203,19 +1183,22 @@ statusがないときはステータスコードの値を使います。
 <div class="code-sm">
 
 ```ts
-try {
-  await post("/purchase", { item: 123456, quantity: 2 });
-} catch (e) {
-  if (!(e instanceof ProblemError)) throw e;
-  switch (e.body.type) {
+const res = await fetch("/orders", { method: "POST", body: JSON.stringify(order) });
+
+if (!res.ok) {
+  const problem = await toProblem(res);
+  switch (problem.type) {
+    case problemTypes.outOfStock:
+      showSoldOut();
+      break;
     case problemTypes.outOfCredit:
-      showTopUp(e.body.balance);
+      showTopUp(problem.balance);
       break;
     case problemTypes.validation:
-      showFieldErrors(e.body.errors);
+      showFieldErrors(problem.errors);
       break;
     default:
-      showErrorFor(e.body.status);
+      showErrorFor(problem.status);
   }
 }
 ```
@@ -1226,11 +1209,10 @@ try {
 - 知らないtypeと `about:blank` はステータスコードで扱う
 
 <!--
-画面のコードでは、ProblemErrorを受け取ってtypeで分岐します。
-残高不足なら、拡張メンバーのbalanceを使って入金の画面を出します。
+画面のコードは、typeで分岐するだけです。
+在庫切れは古い形のエンドポイント、残高不足は新しい形のエンドポイントから来ますが、画面のコードはその違いを知りません。
 titleは翻訳されることがあり、detailは毎回変わるので、分岐には使いません。
 知らないtypeやabout:blankは、ステータスコードを見て扱います。
-最初に見た??の連鎖は、もう要りません。
 -->
 
 ---
@@ -1272,6 +1254,47 @@ const showFieldErrors = (errors: { detail: string; pointer: string }[]) => {
 入力エラーは、errorsのpointerをフォームの項目名に変えて出します。
 React Hook Formの項目名はprofile.colorのようにドットでつなぐので、先頭の#/を外してスラッシュをドットに置き換えます。
 あとはsetErrorにdetailを渡せば、右の図のようにそれぞれの項目の下にエラーが出ます。
+古い形の入力エラーも、変換する関数でerrorsとpointerの形にしておけば、同じコードで出せます。
+-->
+
+---
+
+# 新しいエンドポイントから変える
+
+<div class="code-sm">
+
+```ts
+app.use(requestId());
+
+app.onError((err, c) => {
+  const instance = `urn:uuid:${c.get("requestId")}`;
+  console.error(instance, err);
+  const body: ProblemDetails =
+    err instanceof ProblemError
+      ? { ...err.body, instance }
+      : { type: "about:blank", title: "Internal Server Error", status: 500, instance };
+  return new Response(JSON.stringify(body), {
+    status: body.status,
+    headers: { "Content-Type": "application/problem+json" },
+  });
+});
+```
+
+</div>
+
+- 新しいハンドラーは `ProblemError` を投げるだけ
+- ステータスコードと `status` を同じ値から作る
+- instanceにリクエストIDを入れて、問い合わせとログを突き合わせる
+
+<!--
+3つめは、バックエンドを新しいエンドポイントから変えることです。
+既存のエンドポイントには手を付けません。
+Honoなら、app.onErrorでProblemErrorをproblem+jsonに変換します。
+新しく書くハンドラーは、ProblemErrorを投げるだけです。
+レスポンスのステータスコードとボディのstatusは同じ値から作るので、ずれることはありません。
+想定外の例外は500のabout:blankにして、スタックトレースはレスポンスに入れずログにだけ出します。
+instanceにはリクエストIDを入れておきます。
+ユーザーから問い合わせが来たら、画面に出たinstanceでログを検索できます。
 -->
 
 ---
