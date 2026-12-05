@@ -1159,22 +1159,6 @@ instanceにはリクエストIDを入れておきます。
 
 ---
 
-# 既存のAPIを移行する
-
-<div class="negotiate">
-  <div class="cell mono">Accept: application/json</div><div class="arrow">→</div><div class="cell mono">{ "error": … }</div>
-  <div class="cell mono">Accept: application/problem+json</div><div class="arrow">→</div><div class="cell mono mark">{ "type": …, "title": … }</div>
-</div>
-
-- Acceptヘッダーを見て新旧の形を返し分ける
-
-<!--
-すでに動いているAPIは、いきなり形を変えると古いクライアントが壊れます。
-Acceptヘッダーでapplication/problem+jsonを求めたクライアントにだけ新しい形を返せば、クライアントを1つずつ切り替えられます。
--->
-
----
-
 # fetchを1か所で包む
 
 <div class="code-sm">
