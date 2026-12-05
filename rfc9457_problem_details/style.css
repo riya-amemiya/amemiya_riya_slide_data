@@ -178,6 +178,9 @@ code {
 .slidev-layout .code-sm {
   --code-font-size: 13px;
 }
+.slidev-layout .code-xs {
+  --code-font-size: 11.5px;
+}
 
 .slidev-layout ul.refs {
   max-width: 900px;
@@ -532,6 +535,10 @@ code {
   margin-top: 4px;
   font-size: 0.75em;
   color: #e5484d;
+}
+
+.slidev-layout .split .code-sm {
+  --code-block-width: max-content;
 }
 
 .slidev-layout .rfc-dump {
