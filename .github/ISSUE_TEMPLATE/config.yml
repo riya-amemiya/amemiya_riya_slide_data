@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/riya-amemiya/amemiya_riya_slide_data/security/advisories/new
+    about: Report security issues privately. Do not open a public issue.
