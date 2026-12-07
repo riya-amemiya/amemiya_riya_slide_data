@@ -1,0 +1,47 @@
+name: Content error
+description: Report a wrong fact, typo, broken link, or broken code in a slide deck
+labels: ["bug"]
+body:
+  - type: checkboxes
+    id: existing
+    attributes:
+      label: Existing issues
+      options:
+        - label: I have searched existing issues
+          required: true
+  - type: input
+    id: deck
+    attributes:
+      label: Deck
+      description: The deck directory name or its slide URL
+      placeholder: v8_torque
+    validations:
+      required: true
+  - type: input
+    id: slide
+    attributes:
+      label: Slide
+      description: The slide number or heading
+      placeholder: "12"
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong
+      description: The text, link, or code that is wrong, and why
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: Suggested fix
+      description: The correct text, link, or code, with a source when it is a fact
+  - type: checkboxes
+    id: coc
+    attributes:
+      label: Code of Conduct
+      description: By submitting this issue, you agree to follow our [Code of Conduct](https://github.com/riya-amemiya/amemiya_riya_slide_data/blob/main/CODE_OF_CONDUCT.md).
+      options:
+        - label: I agree to follow this project's Code of Conduct
+          required: true
