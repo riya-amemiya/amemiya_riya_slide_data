@@ -56,8 +56,6 @@ highlighter: shiki
 
 ---
 
-# JavaScriptの変数
-
 ```ts
 let x: any = 1;
 x = "hi";
@@ -65,8 +63,10 @@ x = {};
 x = undefined;
 ```
 
-- 同じ変数に数値も文字列もオブジェクトも入れられる
-- TypeScriptで型を付けるなら `any`
+<p class="lede">
+TypeScriptでこれを書くと、レビューで止められると思います<br>
+でもJavaScriptの変数は、もともと全部これです
+</p>
 
 ---
 
@@ -76,7 +76,9 @@ V8はこの変数を<br>どうやって持っているんだろう？
 
 ---
 
-# バイトコードで見てみる
+# バイトコードを出してみる
+
+<p class="lede">Node.js 22に <code>--print-bytecode</code> を付けて実行しました</p>
 
 <div class="bc-map">
   <div class="bc-head">JavaScript</div><div class="bc-head">バイトコード</div>
@@ -87,9 +89,10 @@ V8はこの変数を<br>どうやって持っているんだろう？
   <div>return typeof x;</div><div>TypeOf&nbsp;&nbsp;Return</div>
 </div>
 
-- Node.js 22に `--print-bytecode` を付けて出した
-- `Star0` は直前の値をレジスタ `r0` にしまう命令
-- どの値も同じ `r0` に入っている
+<p class="lede">
+<code>Star0</code> は、直前の値をレジスタ <code>r0</code> にしまう命令です<br>
+1も "hi" も {} もundefinedも、同じ <code>r0</code> に入っています
+</p>
 
 ---
 
@@ -99,7 +102,7 @@ V8はこの変数を<br>どうやって持っているんだろう？
 
 ---
 
-# V8のソースにもanyがある
+# V8のソースにもanyがいます
 
 ```ts
 // src/builtins/array-flat.tq
@@ -113,13 +116,14 @@ type JSPrimitive = Numeric | String | Symbol | Boolean | Null | Undefined;
 type JSAny = JSPrimitive | JSReceiver;
 ```
 
-- TorqueはV8の組み込み関数を書くための言語
-- `flat` の `this` も戻り値も `JSAny`
-- `JSAny` はJavaScriptから見える値を全部まとめた型
+<p class="lede">
+V8の組み込み関数は、Torqueという専用の言語で書かれています<br>
+<code>flat</code> の <code>this</code> も戻り値も、型は <code>JSAny</code> です
+</p>
 
 ---
 
-# C++では `Tagged<Object>`
+# C++側は `Tagged<Object>`
 
 ```cpp
 // src/objects/tagged.h
@@ -129,19 +133,16 @@ template <>
 class V8_GSL_POINTER Tagged<Object> : public StrongTaggedBase {
 ```
 
-- SmiかHeapObjectか、まだわからない値
-- Smiは小さな整数
-- HeapObjectはヒープに置いたオブジェクト
-
----
-
-<p class="lead-q">
-SmiとHeapObject<br>どうやって見分ける？
+<p class="lede">
+コメントに「SmiかHeapObjectかわからない」と書いてあります<br>
+Smiは小さな整数、HeapObjectはヒープに置いたオブジェクトです
 </p>
 
+<p class="lede">V8のanyは、この2択でした</p>
+
 ---
 
-# 末尾のビットで見分ける
+# 2択は末尾のビットで見分ける
 
 <div class="tag-fig">
   <div class="tag-mode">ポインタ圧縮あり、ヒープ上では32bit</div>
@@ -164,9 +165,10 @@ SmiとHeapObject<br>どうやって見分ける？
   </div>
 </div>
 
-- 値は必ず1ワードに収まる
-- 末尾が0ならSmiで、残りのビットが整数そのもの
-- 末尾が01ならヒープへのポインタ
+<p class="lede">
+どの値も1ワードに収まります<br>
+末尾が0ならSmi、01ならヒープへのポインタです
+</p>
 
 ---
 
@@ -174,7 +176,7 @@ SmiとHeapObject<br>どうやって見分ける？
 
 ---
 
-# 1ワードに入らない数値
+# 1.5はどこに入る？
 
 | 値           | Chrome 158 | Node.js 22 |
 | ------------ | ---------- | ---------- |
@@ -183,20 +185,17 @@ SmiとHeapObject<br>どうやって見分ける？
 | `1073741823` | Smi        | Smi        |
 | `1073741824` | HeapNumber | Smi        |
 
-- 小数とSmiに収まらない整数は、ヒープに置いてポインタで持つ
-- ヒープに置いた数値がHeapNumber
+<p class="lede">
+小数と、Smiに収まらない整数は、ヒープに置いてポインタで持ちます<br>
+これがHeapNumberです
+</p>
+
 - Chrome 158はポインタ圧縮ありで、Smiは31bit
 - Node.js 22はポインタ圧縮なしで、Smiは32bit
 
 ---
 
-<p class="lead-q">
-ポインタの先が何なのか<br>どうやってわかる？
-</p>
-
----
-
-# Map
+# ポインタの先は何？
 
 <div class="heap-fig">
   <div>
@@ -219,8 +218,10 @@ SmiとHeapObject<br>どうやって見分ける？
   </div>
 </div>
 
-- ヒープのオブジェクトは先頭にMapへのポインタを持つ
-- Mapの `instance_type` を読めば種類がわかる
+<p class="lede">
+ヒープのオブジェクトは、先頭にMapへのポインタを持っています<br>
+Mapの <code>instance_type</code> を読めば、種類がわかります
+</p>
 
 ---
 
@@ -230,7 +231,7 @@ SmiとHeapObject<br>どうやって見分ける？
 
 ---
 
-# undefinedもヒープにある
+# undefinedもヒープにいました
 
 <div class="code-sm">
 
@@ -243,13 +244,14 @@ DebugPrint: 0x367c29800109: [Oddball] in ReadOnlySpace: #true
 
 </div>
 
-- undefined、null、true、falseはOddballというオブジェクト
-- 読み取り専用の領域に1個ずつ置いてある
-- 変数に入るのはそこへのポインタ
+<p class="lede">
+undefined、null、true、falseは、Oddballというオブジェクトです<br>
+読み取り専用の領域に1個ずつ置いてあって、変数に入るのはそこへのポインタです
+</p>
 
 ---
 
-# Oddballはtypeofの答えを持っている
+# typeofの答えはOddballが持っている
 
 | Oddball     | type_of       |
 | ----------- | ------------- |
@@ -258,18 +260,14 @@ DebugPrint: 0x367c29800109: [Oddball] in ReadOnlySpace: #true
 | `true`      | `"boolean"`   |
 | `false`     | `"boolean"`   |
 
-- `type_of` というフィールドに文字列で入っている
-- `typeof null` が `"object"` になるのは、ここに `"object"` が入っているから
-
----
-
-<p class="lead-q">
-最初に出てきたTypeOfは<br>中で何をしている？
+<p class="lede">
+Oddballは、typeofの答えを <code>type_of</code> というフィールドに持っています<br>
+V8の <code>typeof null</code> は、ここの <code>"object"</code> をそのまま返しています
 </p>
 
 ---
 
-# TypeOfの中身
+# 最初に出てきたTypeOf
 
 <div class="code-sm">
 
@@ -289,9 +287,10 @@ GotoIf(InstanceTypeEqual(instance_type, ODDBALL_TYPE), &if_oddball);
 
 </div>
 
-- 最初に末尾のビットを見て、Smiなら `"number"`
-- 次にMapを読んで、HeapNumberなら `"number"`
-- `instance_type` がOddballなら `type_of` を返す
+<p class="lede">
+バイトコードの最後にあった <code>TypeOf</code> の中身です<br>
+末尾のビット、Map、<code>instance_type</code> の順に調べています
+</p>
 
 ---
 
@@ -305,7 +304,7 @@ GotoIf(InstanceTypeEqual(instance_type, ODDBALL_TYPE), &if_oddball);
 
 ---
 
-# `a + b` も毎回調べる
+# 足し算でも調べています
 
 <div class="code-sm">
 
@@ -323,12 +322,14 @@ if (IsNumber(*lhs) && IsNumber(*rhs)) {
 
 </div>
 
-- 数値同士なら足し算、文字列同士なら連結
-- どちらなのかは `a` と `b` を調べるまで決まらない
+<p class="lede">
+<code>a + b</code> は、数値同士なら足し算、文字列同士なら連結です<br>
+どちらなのかは、調べるまで決まりません
+</p>
 
 ---
 
-# V8は見た型を覚えている
+# V8は見た型を覚えています
 
 ```js
 function add(a, b) {
@@ -342,8 +343,10 @@ function add(a, b) {
 | `add(1.5, 2)`   | `Number`                 |
 | `add("a", "b")` | `Any`                    |
 
-- `a + b` に来た値の種類を関数ごとに記録している
-- 記録の名前もAny
+<p class="lede">
+<code>a + b</code> に来た値の種類を、関数ごとに記録しています<br>
+3つめの名前は、そのままAnyです
+</p>
 
 ---
 
@@ -363,27 +366,32 @@ function add(a, b) {
   <div class="spec-cell mark">整数の足し算</div>
 </div>
 
-- 整数しか来ていない `a + b` は、Smiが来る前提のコードになる
-- TurboFanはV8の最適化コンパイラ
+<p class="lede">
+整数しか来ていない <code>a + b</code> は、最適化コンパイラのTurboFanが<br>
+Smiが来る前提のコードにします
+</p>
 
 ---
 
-# 違う型が来たら
+# そこに文字列を渡すと
 
 ```sh
 $ node --allow-natives-syntax --trace-deopt deopt.js | grep -o 'reason: [^)]*'
 reason: not a Smi
 ```
 
-- 整数で最適化した `add` に文字列を渡した
-- 入口の確認で外れて、最適化したコードを捨てる
-- 何でも受け取れる元のコードに戻る
+<p class="lede">
+「Smiじゃない」という理由で、最適化したコードを捨てます<br>
+何でも受け取れる元のコードに戻ります
+</p>
 
 ---
 
 <p class="lead-q">
-どの値も1ワードに収めて<br>末尾のビットとMapで見分ける<br>だからV8は値をanyのように扱える
+V8は値を1ワードのanyとして持って<br>使うたびに中身を調べています
 </p>
+
+<p class="lede">調べる回数を減らすために、見た型を覚えています</p>
 
 ---
 
