@@ -91,7 +91,7 @@ V8はこの変数を<br>どうやって持っているんだろう？
 
 <p class="lede">
 <code>Star0</code> は、直前の値をレジスタ <code>r0</code> にしまう命令です<br>
-1も "hi" も {} もundefinedも、同じ <code>r0</code> に入っています
+<code>1</code> も <code>"hi"</code> も <code>{}</code> も <code>undefined</code> も、同じ <code>r0</code> に入っています
 </p>
 
 ---
@@ -102,7 +102,7 @@ V8はこの変数を<br>どうやって持っているんだろう？
 
 ---
 
-# V8のソースにもanyがいます
+# V8のソースにもanyがいる
 
 ```ts
 // src/builtins/array-flat.tq
@@ -231,7 +231,7 @@ Mapの <code>instance_type</code> を読めば、種類がわかります
 
 ---
 
-# undefinedもヒープにいました
+# undefinedもヒープにいる
 
 <div class="code-sm">
 
@@ -245,7 +245,7 @@ DebugPrint: 0x367c29800109: [Oddball] in ReadOnlySpace: #true
 </div>
 
 <p class="lede">
-undefined、null、true、falseは、Oddballというオブジェクトです<br>
+<code>undefined</code>、<code>null</code>、<code>true</code>、<code>false</code> は、Oddballというオブジェクトです<br>
 読み取り専用の領域に1個ずつ置いてあって、変数に入るのはそこへのポインタです
 </p>
 
@@ -304,7 +304,7 @@ GotoIf(InstanceTypeEqual(instance_type, ODDBALL_TYPE), &if_oddball);
 
 ---
 
-# 足し算でも調べています
+# 足し算でも調べている
 
 <div class="code-sm">
 
@@ -329,7 +329,7 @@ if (IsNumber(*lhs) && IsNumber(*rhs)) {
 
 ---
 
-# V8は見た型を覚えています
+# V8は見た型を覚えている
 
 ```js
 function add(a, b) {
@@ -344,8 +344,8 @@ function add(a, b) {
 | `add("a", "b")` | `Any`                    |
 
 <p class="lede">
-<code>a + b</code> に来た値の種類を、関数ごとに記録しています<br>
-同じ <code>add</code> を上から順に呼ぶと、数値のあとに文字列が来たところでAnyになります
+V8は、この <code>a + b</code> に来た値の種類を記録しています<br>
+同じ <code>add</code> を上から順に呼ぶと、数値のあとに文字列が来たところで <code>Any</code> になります
 </p>
 
 ---
