@@ -78,15 +78,15 @@ V8はこの変数を<br>どうやって持っているんだろう？
 
 # バイトコードを出してみる
 
-<p class="lede">Node.js 22に <code>--print-bytecode</code> を付けて実行しました</p>
+<p class="lede">Node.js 26に <code>--print-bytecode</code> を付けて実行しました</p>
 
 <div class="bc-map">
   <div class="bc-head">JavaScript</div><div class="bc-head">バイトコード</div>
   <div>let x = 1;</div><div>LdaSmi [1]&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
-  <div>x = "hi";</div><div>LdaConstant [0]&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
+  <div>x = "hi";</div><div>LdaConstant [0:"hi"]&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
   <div>x = {};</div><div>CreateEmptyObjectLiteral&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
   <div>x = undefined;</div><div>LdaUndefined&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
-  <div>return typeof x;</div><div>TypeOf&nbsp;&nbsp;Return</div>
+  <div>return typeof x;</div><div>TypeOf FBV[0]&nbsp;&nbsp;Return</div>
 </div>
 
 <p class="lede">
@@ -178,7 +178,7 @@ Smiは小さな整数、HeapObjectはヒープに置いたオブジェクトで�
 
 # 1.5はどこに入る？
 
-| 値           | Chrome 158 | Node.js 22 |
+| 値           | Chrome 158 | Node.js 26 |
 | ------------ | ---------- | ---------- |
 | `1`          | Smi        | Smi        |
 | `1.5`        | HeapNumber | HeapNumber |
@@ -191,7 +191,7 @@ Smiは小さな整数、HeapObjectはヒープに置いたオブジェクトで�
 </p>
 
 - Chrome 158はポインタ圧縮ありで、Smiは31bit
-- Node.js 22はポインタ圧縮なしで、Smiは32bit
+- Node.js 26はポインタ圧縮なしで、Smiは32bit
 
 ---
 
@@ -231,15 +231,15 @@ Mapの <code>instance_type</code> を読めば、種類がわかります
 
 ---
 
-# undefinedもヒープにいる
+# undefinedもヒープにある
 
 <div class="code-sm">
 
 ```sh
 $ node --allow-natives-syntax -e '%DebugPrint(undefined); %DebugPrint(null); %DebugPrint(true)' | grep '^DebugPrint'
-DebugPrint: 0x367c29800069: [Oddball] in ReadOnlySpace: #undefined
-DebugPrint: 0x367c29800099: [Oddball] in ReadOnlySpace: #null
-DebugPrint: 0x367c29800109: [Oddball] in ReadOnlySpace: #true
+DebugPrint: 0x1386f3f80011: [Oddball] in ReadOnlySpace: #undefined
+DebugPrint: 0x1386f3f80041: [Oddball] in ReadOnlySpace: #null
+DebugPrint: 0x1386f3f800b1: [Oddball] in ReadOnlySpace: #true
 ```
 
 </div>
@@ -261,7 +261,7 @@ DebugPrint: 0x367c29800109: [Oddball] in ReadOnlySpace: #true
 | `false`     | `"boolean"`   |
 
 <p class="lede">
-Oddballは、typeofの答えを <code>type_of</code> というフィールドに持っています<br>
+Oddballは、<code>typeof</code> の答えを <code>type_of</code> というフィールドに持っています<br>
 V8の <code>typeof null</code> は、ここの <code>"object"</code> をそのまま返しています
 </p>
 
