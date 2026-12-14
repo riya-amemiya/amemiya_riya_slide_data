@@ -118,7 +118,7 @@ type JSAny = JSPrimitive | JSReceiver;
 
 <p class="lede">
 V8の組み込み関数は、Torqueという専用の言語で書かれています<br>
-<code>flat</code> の <code>this</code> も戻り値も、型は <code>JSAny</code> です
+<code>flat</code> の <code>this</code> にあたる <code>receiver</code> も戻り値も、型は <code>JSAny</code> です
 </p>
 
 ---
@@ -345,7 +345,7 @@ function add(a, b) {
 
 <p class="lede">
 <code>a + b</code> に来た値の種類を、関数ごとに記録しています<br>
-3つめの名前は、そのままAnyです
+同じ <code>add</code> を上から順に呼ぶと、数値のあとに文字列が来たところでAnyになります
 </p>
 
 ---
