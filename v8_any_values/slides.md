@@ -83,7 +83,7 @@ V8はこの変数を<br>どうやって持っているんだろう？
 <div class="bc-map">
   <div class="bc-head">JavaScript</div><div class="bc-head">バイトコード</div>
   <div>let x = 1;</div><div>LdaSmi [1]&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
-  <div>x = "hi";</div><div>LdaConstant [0:"hi"]&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
+  <div>x = "hi";</div><div>LdaConstant [0&#58;"hi"]&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
   <div>x = {};</div><div>CreateEmptyObjectLiteral&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
   <div>x = undefined;</div><div>LdaUndefined&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
   <div>return typeof x;</div><div>TypeOf FBV[0]&nbsp;&nbsp;Return</div>
