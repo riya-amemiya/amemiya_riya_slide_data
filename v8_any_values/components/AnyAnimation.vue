@@ -2,7 +2,7 @@
 import { computed, onUnmounted, ref } from "vue";
 import { useNav } from "@slidev/client";
 
-type SceneName = "register" | "typeof";
+type SceneName = "register" | "typeof" | "feedback";
 type Frame = { html: string; delay: number };
 type Counter = [string, number, string];
 
@@ -78,14 +78,14 @@ const buildRegister = (): Frame[] => {
   st.kind = "ptr";
   st.payload = '"hi"の位置';
   st.tag = "01";
-  st.phase = '"hi"はヒープに置き、r0には位置を入れる';
+  st.phase = '"hi"はヒープに置いて、r0にはその位置を入れる';
   push(220);
   st.line = 2;
   st.count = 3;
   st.obj = true;
   st.target = "obj";
   st.payload = "{}の位置";
-  st.phase = "{}もヒープに置き、r0には位置を入れる";
+  st.phase = "{}もヒープに置いて、r0にはその位置を入れる";
   push(220);
   st.line = 3;
   st.count = 4;
@@ -237,9 +237,54 @@ const buildTypeof = (): Frame[] => {
   return frames;
 };
 
+const FEEDBACK_CALLS: [string, number][] = [
+  ["add(1, 2)", 0],
+  ["add(1.5, 2)", 1],
+  ['add("a", "b")', 2],
+  ["add(1, 2)", 2],
+];
+const FEEDBACK_KINDS = ["SignedSmall", "Number", "Any"];
+
+const buildFeedback = (): Frame[] => {
+  const st = { phase: "", call: -1, kind: -1, calls: 0, changes: 0 };
+  const draw = () =>
+    headHtml("a + b のフィードバック", st.phase) +
+    '<div class="aa-fb">' +
+    `<div class="aa-code">${FEEDBACK_CALLS.map(
+      ([c], i) => `<div class="aa-line${i === st.call ? " on" : ""}">${c}</div>`,
+    ).join("")}</div>` +
+    '<div class="aa-arrow on">→</div>' +
+    `<div class="aa-kinds">${FEEDBACK_KINDS.map(
+      (k, i) =>
+        `<div class="aa-kind${i === st.kind ? " on" : i < st.kind ? " passed" : ""}">${k}</div>`,
+    ).join('<div class="aa-kind-sep">↓</div>')}</div>` +
+    "</div>" +
+    counterHtml([
+      ["呼び出し", st.calls, "回"],
+      ["広がった回数", st.changes, "回"],
+    ]);
+  const frames: Frame[] = [];
+  const push = (delay: number) => frames.push({ html: draw(), delay });
+  st.phase = "まだ何も記録していない";
+  push(150);
+  FEEDBACK_CALLS.forEach(([c, k], i) => {
+    st.call = i;
+    st.calls = i + 1;
+    const changed = k !== st.kind;
+    if (changed && st.kind >= 0) st.changes++;
+    st.kind = k;
+    st.phase = changed ? `${c}で${FEEDBACK_KINDS[k]}になる` : `${c}でも${FEEDBACK_KINDS[k]}のまま`;
+    push(240);
+  });
+  st.phase = "完了";
+  push(350);
+  return frames;
+};
+
 const builders: Record<SceneName, () => Frame[]> = {
   register: buildRegister,
   typeof: buildTypeof,
+  feedback: buildFeedback,
 };
 
 const frames = builders[props.scene]();
@@ -519,6 +564,40 @@ onUnmounted(() => clearInterval(timer.value));
 .any-anim .aa-sep {
   color: var(--aa-blue);
   font-weight: 700;
+}
+.any-anim .aa-fb {
+  display: grid;
+  grid-template-columns: 220px 40px 260px;
+  gap: 20px;
+  align-items: center;
+  margin-top: 18px;
+}
+.any-anim .aa-kind {
+  font:
+    700 16px "PT Mono",
+    ui-monospace,
+    Menlo,
+    monospace;
+  padding: 8px 12px;
+  border: 2px dashed var(--aa-dash);
+  border-radius: 8px;
+  color: var(--aa-dash);
+  text-align: center;
+}
+.any-anim .aa-kind.on {
+  border: 2px solid var(--aa-blue);
+  background: var(--aa-blue);
+  color: #fff;
+}
+.any-anim .aa-kind.passed {
+  border: 2px solid #b5d0fb;
+  color: var(--aa-navy);
+}
+.any-anim .aa-kind-sep {
+  text-align: center;
+  color: var(--aa-blue);
+  font-weight: 700;
+  line-height: 1.3;
 }
 .any-anim .aa-detail {
   display: flex;

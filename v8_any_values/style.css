@@ -338,3 +338,31 @@ code {
   font-weight: 700;
   margin-top: 2px;
 }
+
+.slidev-layout .spec {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  font-size: 0.85em;
+}
+.slidev-layout .spec-name {
+  color: #3984fd;
+  font-weight: 700;
+}
+.slidev-layout .spec-cell {
+  padding: 8px 14px;
+  border: 2px solid #b5d0fb;
+  border-radius: 10px;
+  background: #f0f7ff;
+  font-weight: 700;
+}
+.slidev-layout .spec-cell.mark {
+  border-color: #3984fd;
+  background: #3984fd;
+  color: #fff;
+}
+.slidev-layout .spec-arrow {
+  color: #3984fd;
+  font-weight: 700;
+}

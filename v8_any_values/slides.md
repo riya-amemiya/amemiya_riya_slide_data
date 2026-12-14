@@ -16,6 +16,10 @@ mdc: true
 seoMeta:
   ogImage: auto
   ogDescription: "末尾のビットでSmiとポインタを見分け、ポインタの先にあるMapで種類を知る仕組みを、バイトコードとV8のソースで追います。"
+events:
+  - name: "TSKaigi Mashup #6 × 五反田.ts｜初登壇歓迎！忘年LT会"
+    url: https://tskaigi.connpass.com/event/414192/
+    date: 2026-12-21
 tags:
   - V8
   - JavaScript
@@ -42,8 +46,9 @@ highlighter: shiki
 <div class="intro-grid">
   <div class="bio">
     <p><strong>西 悠太</strong> <span>(Nishi Yuta)</span></p>
+    <p><strong>21歳</strong>(重要、important)</p>
     <p>V8 Contributor</p><p>Platform Engineer at Dinii Inc.</p><p>TSKaigi Staff</p>
-    <p style="margin-top:24px;">TypeScriptが好きです<br>V8にパッチを送るのも好きです</p>
+    <p style="margin-top:24px;">TypeScriptが好きです<br>V8にパッチを送るのも好きです<br>あと野球も好きです</p>
     <div class="role">@riya-amemiya</div>
   </div>
   <img class="avatar" src="/icon.png" alt="プロフィール画像" />
@@ -60,16 +65,18 @@ x = {};
 x = undefined;
 ```
 
-<p class="lede">
-数値も文字列もオブジェクトもundefinedも入る<br>
-TypeScriptで型を書くならany
+- 同じ変数に数値も文字列もオブジェクトも入れられる
+- TypeScriptで型を付けるなら `any`
+
+---
+
+<p class="lead-q">
+V8はこの変数を<br>どうやって持っているんだろう？
 </p>
 
 ---
 
-# xのバイトコード
-
-<p class="lede">Node.js 22で <code>--print-bytecode</code> を付けて実行</p>
+# バイトコードで見てみる
 
 <div class="bc-map">
   <div class="bc-head">JavaScript</div><div class="bc-head">バイトコード</div>
@@ -80,22 +87,19 @@ TypeScriptで型を書くならany
   <div>return typeof x;</div><div>TypeOf&nbsp;&nbsp;Return</div>
 </div>
 
-<p class="lede"><code>Star0</code> は直前に作った値をレジスタr0に入れる命令</p>
+- Node.js 22に `--print-bytecode` を付けて出した
+- `Star0` は直前の値をレジスタ `r0` にしまう命令
+- どの値も同じ `r0` に入っている
 
 ---
 
 <p class="lead-q">
-レジスタr0は1個だけ<br>なぜどんな値でも入るのか
+レジスタ1個に<br>なんで何でも入るの？
 </p>
 
 ---
 
-# Torqueのany
-
-<p class="lede">
-TorqueはV8の組み込み関数を書く専用言語<br>
-flatの <code>this</code> も戻り値も <code>JSAny</code>
-</p>
+# V8のソースにもanyがある
 
 ```ts
 // src/builtins/array-flat.tq
@@ -103,17 +107,19 @@ transitioning javascript builtin ArrayPrototypeFlat(
     js-implicit context: NativeContext, receiver: JSAny)(...arguments): JSAny {
 ```
 
-<p class="lede"><code>JSAny</code> はプリミティブとオブジェクトをまとめた型</p>
-
 ```ts
 // src/builtins/base.tq
 type JSPrimitive = Numeric | String | Symbol | Boolean | Null | Undefined;
 type JSAny = JSPrimitive | JSReceiver;
 ```
 
+- TorqueはV8の組み込み関数を書くための言語
+- `flat` の `this` も戻り値も `JSAny`
+- `JSAny` はJavaScriptから見える値を全部まとめた型
+
 ---
 
-# C++のany
+# C++では `Tagged<Object>`
 
 ```cpp
 // src/objects/tagged.h
@@ -123,22 +129,19 @@ template <>
 class V8_GSL_POINTER Tagged<Object> : public StrongTaggedBase {
 ```
 
-<p class="lede">
-<code>Tagged&lt;Object&gt;</code> はSmiかHeapObjectか分からない値を表す型<br>
-Smiは小さな整数、HeapObjectはヒープ上のオブジェクト
-</p>
+- SmiかHeapObjectか、まだわからない値
+- Smiは小さな整数
+- HeapObjectはヒープに置いたオブジェクト
 
 ---
 
 <p class="lead-q">
-SmiとHeapObjectを<br>1つの入れ物でどう見分けるのか
+SmiとHeapObject<br>どうやって見分ける？
 </p>
 
 ---
 
-# 末尾のビット
-
-<p class="lede">値はどれも、決まった大きさの1ワードに入る</p>
+# 末尾のビットで見分ける
 
 <div class="tag-fig">
   <div class="tag-mode">ポインタ圧縮あり、ヒープ上では32bit</div>
@@ -161,7 +164,9 @@ SmiとHeapObjectを<br>1つの入れ物でどう見分けるのか
   </div>
 </div>
 
-<p class="lede">末尾が0ならSmi、01ならHeapObjectへのポインタ</p>
+- 値は必ず1ワードに収まる
+- 末尾が0ならSmiで、残りのビットが整数そのもの
+- 末尾が01ならヒープへのポインタ
 
 ---
 
@@ -169,12 +174,7 @@ SmiとHeapObjectを<br>1つの入れ物でどう見分けるのか
 
 ---
 
-# HeapNumber
-
-<p class="lede">
-1ワードに入らない数値は、HeapNumberとしてヒープに置く<br>
-V8のデバッグ用の関数 <code>%DebugPrint</code> で調べた結果
-</p>
+# 1ワードに入らない数値
 
 | 値           | Chrome 158 | Node.js 22 |
 | ------------ | ---------- | ---------- |
@@ -183,22 +183,20 @@ V8のデバッグ用の関数 <code>%DebugPrint</code> で調べた結果
 | `1073741823` | Smi        | Smi        |
 | `1073741824` | HeapNumber | Smi        |
 
-<p class="lede">
-31bitのSmiに入る整数は、2の30乗未満まで<br>
-Chrome 158はポインタ圧縮あり、Node.js 22はなし
-</p>
+- 小数とSmiに収まらない整数は、ヒープに置いてポインタで持つ
+- ヒープに置いた数値がHeapNumber
+- Chrome 158はポインタ圧縮ありで、Smiは31bit
+- Node.js 22はポインタ圧縮なしで、Smiは32bit
 
 ---
 
 <p class="lead-q">
-ポインタの先にあるのが<br>何なのかはどう分かるのか
+ポインタの先が何なのか<br>どうやってわかる？
 </p>
 
 ---
 
 # Map
-
-<p class="lede">ヒープ上のオブジェクトは、どれも先頭にMapへのポインタを持つ</p>
 
 <div class="heap-fig">
   <div>
@@ -221,11 +219,18 @@ Chrome 158はポインタ圧縮あり、Node.js 22はなし
   </div>
 </div>
 
-<p class="lede">Mapの <code>instance_type</code> で種類が分かる</p>
+- ヒープのオブジェクトは先頭にMapへのポインタを持つ
+- Mapの `instance_type` を読めば種類がわかる
 
 ---
 
-# Oddball
+<p class="lead-q">
+じゃあundefinedやnullは<br>どこにある？
+</p>
+
+---
+
+# undefinedもヒープにある
 
 <div class="code-sm">
 
@@ -238,16 +243,13 @@ DebugPrint: 0x367c29800109: [Oddball] in ReadOnlySpace: #true
 
 </div>
 
-<p class="lede">
-undefined、null、true、falseは、Oddballというヒープ上のオブジェクト<br>
-読み取り専用の領域に1個ずつある
-</p>
+- undefined、null、true、falseはOddballというオブジェクト
+- 読み取り専用の領域に1個ずつ置いてある
+- 変数に入るのはそこへのポインタ
 
 ---
 
-# Oddballのtype_of
-
-<p class="lede">Oddballはtypeofの結果を <code>type_of</code> に持つ</p>
+# Oddballはtypeofの答えを持っている
 
 | Oddball     | type_of       |
 | ----------- | ------------- |
@@ -256,17 +258,18 @@ undefined、null、true、falseは、Oddballというヒープ上のオブジェ
 | `true`      | `"boolean"`   |
 | `false`     | `"boolean"`   |
 
+- `type_of` というフィールドに文字列で入っている
+- `typeof null` が `"object"` になるのは、ここに `"object"` が入っているから
+
 ---
 
 <p class="lead-q">
-最初のTypeOf命令は<br>値の種類をどう調べているのか
+最初に出てきたTypeOfは<br>中で何をしている？
 </p>
 
 ---
 
 # TypeOfの中身
-
-<p class="lede">TypeOf命令はCodeStubAssemblerの <code>Typeof</code> を呼ぶ</p>
 
 <div class="code-sm">
 
@@ -286,23 +289,100 @@ GotoIf(InstanceTypeEqual(instance_type, ODDBALL_TYPE), &if_oddball);
 
 </div>
 
+- 最初に末尾のビットを見て、Smiなら `"number"`
+- 次にMapを読んで、HeapNumberなら `"number"`
+- `instance_type` がOddballなら `type_of` を返す
+
 ---
 
 <AnyAnimation scene="typeof" />
 
 ---
 
-# まとめ
+<p class="lead-q">
+毎回調べていたら<br>遅くない？
+</p>
 
-- JSの値はどれも1ワードに入る
-- 末尾のビットでSmiかポインタかが分かる
-- ポインタの先のMapで種類が分かる
-- undefinedもnullもヒープ上のOddball
-- レジスタ1個にどんな値でも入れられる
+---
 
-<p class="lede">
-TypeScriptのanyは型チェックをやめる型<br>
-V8のanyは末尾のビットとMapで中身を調べられる値
+# `a + b` も毎回調べる
+
+<div class="code-sm">
+
+```cpp
+// src/objects/objects.cc
+if (IsNumber(*lhs) && IsNumber(*rhs)) {
+  return isolate->factory()->NewNumber(
+      Object::NumberValue(Cast<Number>(*lhs)) +
+      Object::NumberValue(Cast<Number>(*rhs)));
+} else if (IsString(*lhs) && IsString(*rhs)) {
+  return isolate->factory()->NewConsString(Cast<String>(lhs),
+                                           Cast<String>(rhs));
+}
+```
+
+</div>
+
+- 数値同士なら足し算、文字列同士なら連結
+- どちらなのかは `a` と `b` を調べるまで決まらない
+
+---
+
+# V8は見た型を覚えている
+
+```js
+function add(a, b) {
+  return a + b;
+}
+```
+
+| 呼び出し        | `a + b` のフィードバック |
+| --------------- | ------------------------ |
+| `add(1, 2)`     | `SignedSmall`            |
+| `add(1.5, 2)`   | `Number`                 |
+| `add("a", "b")` | `Any`                    |
+
+- `a + b` に来た値の種類を関数ごとに記録している
+- 記録の名前もAny
+
+---
+
+<AnyAnimation scene="feedback" />
+
+---
+
+# 覚えた型で最適化する
+
+<div class="spec">
+  <div class="spec-name">フィードバック</div>
+  <div class="spec-cell">SignedSmall</div>
+  <div class="spec-arrow">→</div>
+  <div class="spec-name">TurboFanが作るコード</div>
+  <div class="spec-cell mark">Smiか確かめる</div>
+  <div class="spec-arrow">→</div>
+  <div class="spec-cell mark">整数の足し算</div>
+</div>
+
+- 整数しか来ていない `a + b` は、Smiが来る前提のコードになる
+- TurboFanはV8の最適化コンパイラ
+
+---
+
+# 違う型が来たら
+
+```sh
+$ node --allow-natives-syntax --trace-deopt deopt.js | grep -o 'reason: [^)]*'
+reason: not a Smi
+```
+
+- 整数で最適化した `add` に文字列を渡した
+- 入口の確認で外れて、最適化したコードを捨てる
+- 何でも受け取れる元のコードに戻る
+
+---
+
+<p class="lead-q">
+どの値も1ワードに収めて<br>末尾のビットとMapで見分ける<br>だからV8は値をanyのように扱える
 </p>
 
 ---
@@ -317,8 +397,9 @@ V8のanyは末尾のビットとMapで中身を調べられる値
   <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/objects/oddball.tq">src/objects/oddball.tq</a></li>
   <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/heap/setup-heap-internal.cc">src/heap/setup-heap-internal.cc</a></li>
   <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/codegen/code-stub-assembler.cc">src/codegen/code-stub-assembler.cc</a></li>
+  <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/objects/objects.cc">src/objects/objects.cc</a></li>
+  <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/common/globals.h">src/common/globals.h</a></li>
   <li>V8 Blog: <a href="https://v8.dev/blog/pointer-compression">Pointer Compression in V8</a></li>
-  <li>TypeScript Handbook: <a href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#any">Everyday Types — any</a></li>
 </ul>
 
 ---
