@@ -205,32 +205,6 @@ code {
   font-weight: 700;
 }
 
-.slidev-layout .bc-map {
-  display: grid;
-  grid-template-columns: 260px 360px;
-  margin: 16px 0;
-  font-family: "PT Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.85em;
-}
-.slidev-layout .bc-map > div,
-.slidev-layout .bc-map span {
-  font-family: "PT Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-.slidev-layout .bc-map > div {
-  padding: 8px 14px;
-  border-bottom: 1px solid #e6e8ef;
-}
-.slidev-layout .bc-map .bc-head {
-  color: #3984fd;
-  font-family: "Noto Sans JP", sans-serif;
-  font-weight: 700;
-  border-bottom: 2px solid #3984fd;
-}
-.slidev-layout .bc-map .bc-star {
-  color: #3984fd;
-  font-weight: 700;
-}
-
 .slidev-layout .tag-fig {
   margin: 12px 0 16px;
 }
@@ -242,7 +216,7 @@ code {
 }
 .slidev-layout .tag-row {
   display: grid;
-  grid-template-columns: 90px auto;
+  grid-template-columns: 110px auto;
   align-items: center;
   gap: 12px;
   margin-bottom: 8px;
@@ -253,16 +227,13 @@ code {
 }
 .slidev-layout .word {
   display: flex;
-  width: 380px;
-  height: 40px;
+  width: 720px;
+  height: 44px;
   border: 2px solid #3984fd;
   border-radius: 8px;
   overflow: hidden;
   font-size: 0.8em;
   font-weight: 700;
-}
-.slidev-layout .word.wide {
-  width: 760px;
 }
 .slidev-layout .word .pay {
   flex: 1;
@@ -340,30 +311,44 @@ code {
   margin-top: 2px;
 }
 
-.slidev-layout .spec {
+.slidev-layout .cast-fig {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 16px 0;
-  font-size: 0.85em;
+  gap: 16px;
+  margin: 16px 0 20px;
 }
-.slidev-layout .spec-name {
-  color: #3984fd;
-  font-weight: 700;
-}
-.slidev-layout .spec-cell {
-  padding: 8px 14px;
+.slidev-layout .cast-cell {
+  width: 250px;
+  padding: 12px 14px;
   border: 2px solid #b5d0fb;
   border-radius: 10px;
   background: #f0f7ff;
-  font-weight: 700;
 }
-.slidev-layout .spec-cell.mark {
+.slidev-layout .cast-cell.done {
   border-color: #3984fd;
-  background: #3984fd;
-  color: #fff;
 }
-.slidev-layout .spec-arrow {
+.slidev-layout .cast-type {
+  font-family: "PT Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  font-weight: 700;
   color: #3984fd;
+}
+.slidev-layout .cast-note {
+  font-size: 0.75em;
+  font-weight: 700;
+  line-height: 1.5;
+  margin-top: 6px;
+}
+.slidev-layout .cast-step {
+  text-align: center;
+}
+.slidev-layout .cast-how {
+  font-size: 0.75em;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.slidev-layout .cast-arrow {
+  color: #3984fd;
+  font-size: 1.4em;
   font-weight: 700;
 }
