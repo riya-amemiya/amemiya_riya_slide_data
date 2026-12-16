@@ -1,6 +1,7 @@
 # V8がなぜJSの値をanyのように扱えるのか
 
-V8がJavaScriptのあらゆる値を同じ1ワードで持つ仕組み（Tagged Value、Smi、Map、Oddball）と、typeofが値の種類を調べる順番を紹介するSlidevスライドです。
+型のないJavaScriptの値を、C++で書かれたV8がどう処理しているのかを紹介するSlidevスライドです。
+V8がどの値も同じ型で持ち、使うたびに種類を調べてC++の型に変える仕組みを、Node.jsの出力とV8のソースで追います。
 
 Slidevで作成されています。
 

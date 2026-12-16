@@ -4,8 +4,8 @@ background: white
 title: V8がなぜJSの値をanyのように扱えるのか
 info: |
   JavaScriptの変数には、数値も文字列もオブジェクトもundefinedも入ります。
-  V8はこれらの値を、どれも同じ1ワードで持っています。
-  末尾のビットでSmiとポインタを見分け、ポインタの先にあるMapで種類を知る仕組みを、バイトコードとV8のソースで追います。
+  そのJavaScriptを動かすV8は、変数の型をコンパイルの時点で決めるC++で書かれています。
+  V8がどの値も同じ型で持ち、使うたびに種類を調べてC++の型に変える仕組みを、Node.jsの出力とV8のソースで追います。
 layout: center
 defaults:
   layout: center
@@ -15,7 +15,7 @@ transition: slide-left
 mdc: true
 seoMeta:
   ogImage: auto
-  ogDescription: "末尾のビットでSmiとポインタを見分け、ポインタの先にあるMapで種類を知る仕組みを、バイトコードとV8のソースで追います。"
+  ogDescription: "V8がどの値も同じ型で持ち、使うたびに種類を調べてC++の型に変える仕組みを、Node.jsの出力とV8のソースで追います。"
 events:
   - name: "TSKaigi Mashup #6 × 五反田.ts｜初登壇歓迎！忘年LT会"
     url: https://tskaigi.connpass.com/event/414192/
@@ -70,132 +70,114 @@ TypeScriptでこれを書くと、レビューで止められると思います<
 
 ---
 
-<p class="lead-q">
-V8はこの変数を<br>どうやって持っているんだろう？
-</p>
-
----
-
-# バイトコードを出してみる
-
-<p class="lede">Node.js 26に <code>--print-bytecode</code> を付けて実行しました</p>
-
-<div class="bc-map">
-  <div class="bc-head">JavaScript</div><div class="bc-head">バイトコード</div>
-  <div>let x = 1;</div><div>LdaSmi [1]&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
-  <div>x = "hi";</div><div>LdaConstant [0&#58;"hi"]&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
-  <div>x = {};</div><div>CreateEmptyObjectLiteral&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
-  <div>x = undefined;</div><div>LdaUndefined&nbsp;&nbsp;<span class="bc-star">Star0</span></div>
-  <div>return typeof x;</div><div>TypeOf FBV[0]&nbsp;&nbsp;Return</div>
-</div>
+# JavaScriptを動かすV8
 
 <p class="lede">
-<code>Star0</code> は、直前の値をレジスタ <code>r0</code> にしまう命令です<br>
-<code>1</code> も <code>"hi"</code> も <code>{}</code> も <code>undefined</code> も、同じ <code>r0</code> に入っています
+このコードを動かすのは、V8というJavaScriptエンジンです<br>
+ChromeにもNode.jsにも入っています
 </p>
+
+<p class="lede">そのV8は、C++で書かれています</p>
 
 ---
 
-<p class="lead-q">
-レジスタ1個に<br>なんで何でも入るの？
-</p>
-
----
-
-# V8のソースにもanyがいる
-
-```ts
-// src/builtins/array-flat.tq
-transitioning javascript builtin ArrayPrototypeFlat(
-    js-implicit context: NativeContext, receiver: JSAny)(...arguments): JSAny {
-```
-
-```ts
-// src/builtins/base.tq
-type JSPrimitive = Numeric | String | Symbol | Boolean | Null | Undefined;
-type JSAny = JSPrimitive | JSReceiver;
-```
-
-<p class="lede">
-V8の組み込み関数は、Torqueという専用の言語で書かれています<br>
-<code>flat</code> の <code>this</code> にあたる <code>receiver</code> も戻り値も、型は <code>JSAny</code> です
-</p>
-
----
-
-# C++側は `Tagged<Object>`
+# C++の変数の型
 
 ```cpp
-// src/objects/tagged.h
-// Specialization for Object, where it's unknown whether this is a Smi or a
-// HeapObject.
-template <>
-class V8_GSL_POINTER Tagged<Object> : public StrongTaggedBase {
+int main() {
+  int n = 1;
+  n = "hi";
+}
+```
+
+```sh
+$ clang++ main.cpp
+main.cpp:3:7: error: assigning to 'int' from incompatible type 'const char[3]'
+    3 |   n = "hi";
+      |       ^~~~
+1 error generated.
 ```
 
 <p class="lede">
-コメントに「SmiかHeapObjectかわからない」と書いてあります<br>
-Smiは小さな整数、HeapObjectはヒープに置いたオブジェクトです
+C++では、変数の型をコンパイルの時点で決めます<br>
+<code>int</code> の変数に文字列を入れると、コンパイルが通りません
 </p>
-
-<p class="lede">V8のanyは、この2択でした</p>
 
 ---
 
-# 2択は末尾のビットで見分ける
+<p class="lead-q">
+型が決まっているC++で<br>何でも入る変数をどう作るんだろう？
+</p>
+
+---
+
+# V8の中での型
+
+| JavaScriptの値 | V8のC++での型    |
+| -------------- | ---------------- |
+| `1`            | `Tagged<Object>` |
+| `"hi"`         | `Tagged<Object>` |
+| `{}`           | `Tagged<Object>` |
+| `undefined`    | `Tagged<Object>` |
+
+<p class="lede">
+V8の中では、JavaScriptのどの値も <code>Tagged&lt;Object&gt;</code> という1つの型に入ります<br>
+<code>x</code> に何を入れても、C++から見た型は変わっていません
+</p>
+
+---
+
+# `Tagged<Object>` の中身
 
 <div class="tag-fig">
-  <div class="tag-mode">ポインタ圧縮あり、ヒープ上では32bit</div>
+  <div class="tag-mode">Node.js 26では64bitの数が1個</div>
   <div class="tag-row">
-    <div class="tag-name">Smi</div>
-    <div class="word"><div class="pay">31bitの整数</div><div class="tag">0</div></div>
+    <div class="tag-name">小さな整数</div>
+    <div class="word"><div class="pay">32bitの整数</div><div class="tag half">下位32bitはすべて0</div></div>
   </div>
   <div class="tag-row">
-    <div class="tag-name">ポインタ</div>
-    <div class="word"><div class="pay">4GBの領域内の位置</div><div class="tag">01</div></div>
-  </div>
-  <div class="tag-mode">ポインタ圧縮なし、64bit</div>
-  <div class="tag-row">
-    <div class="tag-name">Smi</div>
-    <div class="word wide"><div class="pay">32bitの整数</div><div class="tag half">下位32bitはすべて0</div></div>
-  </div>
-  <div class="tag-row">
-    <div class="tag-name">ポインタ</div>
-    <div class="word wide"><div class="pay">アドレス</div><div class="tag">01</div></div>
+    <div class="tag-name">それ以外</div>
+    <div class="word"><div class="pay">メモリ上の置き場所</div><div class="tag">1</div></div>
   </div>
 </div>
 
 <p class="lede">
-どの値も1ワードに収まります<br>
-末尾が0ならSmi、01ならヒープへのポインタです
+小さな整数は、この数の中にそのまま入れます<br>
+V8ではSmiと呼びます<br>
+それ以外の値はメモリに置いて、その置き場所を入れます
 </p>
 
----
-
-<AnyAnimation scene="register" />
+<p class="lede">末尾のビットが0なら整数、1なら置き場所です</p>
 
 ---
 
-# 1.5はどこに入る？
+<AnyAnimation />
 
-| 値           | Chrome 158 | Node.js 26 |
-| ------------ | ---------- | ---------- |
-| `1`          | Smi        | Smi        |
-| `1.5`        | HeapNumber | HeapNumber |
-| `1073741823` | Smi        | Smi        |
-| `1073741824` | HeapNumber | Smi        |
+---
+
+# Node.jsで確かめる
+
+<div class="code-sm">
+
+```sh
+$ node --allow-natives-syntax -e '%DebugPrint(1); %DebugPrint(1.5); %DebugPrint("hi"); %DebugPrint({})' | grep '^DebugPrint'
+DebugPrint: Smi: 0x1 (1)
+DebugPrint: 0x13244cb58571: [HeapNumber] in OldSpace
+DebugPrint: 0x13244cb58251: [String] in OldSpace: #hi
+DebugPrint: 0x32fc8a76d421: [JS_OBJECT_TYPE]
+```
+
+</div>
 
 <p class="lede">
-小数と、Smiに収まらない整数は、ヒープに置いてポインタで持ちます<br>
-これがHeapNumberです
+<code>1</code> はSmiと表示されます<br>
+<code>1.5</code> と文字列とオブジェクトは、置き場所が表示されます<br>
+置き場所はどれも奇数、つまり末尾のビットが1です
 </p>
-
-- Chrome 158はポインタ圧縮ありで、Smiは31bit
-- Node.js 26はポインタ圧縮なしで、Smiは32bit
 
 ---
 
-# ポインタの先は何？
+# 置き場所の先
 
 <div class="heap-fig">
   <div>
@@ -219,92 +201,21 @@ Smiは小さな整数、HeapObjectはヒープに置いたオブジェクトで�
 </div>
 
 <p class="lede">
-ヒープのオブジェクトは、先頭にMapへのポインタを持っています<br>
-Mapの <code>instance_type</code> を読めば、種類がわかります
+メモリに置いた値は、先頭にMapの置き場所を持っています<br>
+Mapには、その値の種類が書いてあります
 </p>
+
+<p class="lede">末尾のビットとMapを読めば、どの値でも種類がわかります</p>
 
 ---
 
 <p class="lead-q">
-じゃあundefinedやnullは<br>どこにある？
+種類がわかったあと<br>C++の型はどうするの？
 </p>
 
 ---
 
-# undefinedもヒープにある
-
-<div class="code-sm">
-
-```sh
-$ node --allow-natives-syntax -e '%DebugPrint(undefined); %DebugPrint(null); %DebugPrint(true)' | grep '^DebugPrint'
-DebugPrint: 0x1386f3f80011: [Oddball] in ReadOnlySpace: #undefined
-DebugPrint: 0x1386f3f80041: [Oddball] in ReadOnlySpace: #null
-DebugPrint: 0x1386f3f800b1: [Oddball] in ReadOnlySpace: #true
-```
-
-</div>
-
-<p class="lede">
-<code>undefined</code>、<code>null</code>、<code>true</code>、<code>false</code> は、Oddballというオブジェクトです<br>
-読み取り専用の領域に1個ずつ置いてあって、変数に入るのはそこへのポインタです
-</p>
-
----
-
-# typeofの答えはOddballが持っている
-
-| Oddball     | type_of       |
-| ----------- | ------------- |
-| `undefined` | `"undefined"` |
-| `null`      | `"object"`    |
-| `true`      | `"boolean"`   |
-| `false`     | `"boolean"`   |
-
-<p class="lede">
-Oddballは、<code>typeof</code> の答えを <code>type_of</code> というフィールドに持っています<br>
-V8の <code>typeof null</code> は、ここの <code>"object"</code> をそのまま返しています
-</p>
-
----
-
-# 最初に出てきたTypeOf
-
-<div class="code-sm">
-
-```cpp
-// src/codegen/code-stub-assembler.cc
-GotoIf(TaggedIsSmi(value), &return_smi);
-
-TNode<HeapObject> value_heap_object = CAST(value);
-TNode<Map> map = LoadMap(value_heap_object);
-
-GotoIf(IsHeapNumberMap(map), &return_number);
-
-TNode<Uint16T> instance_type = LoadMapInstanceType(map);
-
-GotoIf(InstanceTypeEqual(instance_type, ODDBALL_TYPE), &if_oddball);
-```
-
-</div>
-
-<p class="lede">
-バイトコードの最後にあった <code>TypeOf</code> の中身です<br>
-末尾のビット、Map、<code>instance_type</code> の順に調べています
-</p>
-
----
-
-<AnyAnimation scene="typeof" />
-
----
-
-<p class="lead-q">
-毎回調べていたら<br>遅くない？
-</p>
-
----
-
-# 足し算でも調べている
+# `a + b` を処理するC++
 
 <div class="code-sm">
 
@@ -323,91 +234,144 @@ if (IsNumber(*lhs) && IsNumber(*rhs)) {
 </div>
 
 <p class="lede">
-<code>a + b</code> は、数値同士なら足し算、文字列同士なら連結です<br>
-どちらなのかは、調べるまで決まりません
+<code>lhs</code> と <code>rhs</code> が、足し算の左と右の値です<br>
+<code>IsNumber</code> で数値だとわかったら、<code>Cast&lt;Number&gt;</code> で数値の型に変えてから足しています<br>
+文字列も同じで、<code>IsString</code> のあとに <code>Cast&lt;String&gt;</code> です
 </p>
 
 ---
 
-# V8は見た型を覚えている
+# 調べる前と調べたあと
 
-```js
-function add(a, b) {
-  return a + b;
-}
-```
-
-| 呼び出し        | `a + b` のフィードバック |
-| --------------- | ------------------------ |
-| `add(1, 2)`     | `SignedSmall`            |
-| `add(1.5, 2)`   | `Number`                 |
-| `add("a", "b")` | `Any`                    |
-
-<p class="lede">
-V8は、この <code>a + b</code> に来た値の種類を記録しています<br>
-同じ <code>add</code> を上から順に呼ぶと、数値のあとに文字列が来たところで <code>Any</code> になります
-</p>
-
----
-
-<AnyAnimation scene="feedback" />
-
----
-
-# 覚えた型で最適化する
-
-<div class="spec">
-  <div class="spec-name">フィードバック</div>
-  <div class="spec-cell">SignedSmall</div>
-  <div class="spec-arrow">→</div>
-  <div class="spec-name">TurboFanが作るコード</div>
-  <div class="spec-cell mark">Smiか確かめる</div>
-  <div class="spec-arrow">→</div>
-  <div class="spec-cell mark">整数の足し算</div>
+<div class="cast-fig">
+  <div class="cast-cell">
+    <div class="cast-type">Tagged&lt;Object&gt;</div>
+    <div class="cast-note">中身を読むコードは<br>コンパイルできない</div>
+  </div>
+  <div class="cast-step">
+    <div class="cast-how">IsStringで確かめて<br>Cast&lt;String&gt;</div>
+    <div class="cast-arrow">→</div>
+  </div>
+  <div class="cast-cell done">
+    <div class="cast-type">Tagged&lt;String&gt;</div>
+    <div class="cast-note">文字列として読める</div>
+  </div>
 </div>
 
 <p class="lede">
-整数しか来ていない <code>a + b</code> は、最適化コンパイラのTurboFanが<br>
-Smiが来る前提のコードにします
+<code>Tagged&lt;Object&gt;</code> のままでは、整数なのか置き場所なのかも決まっていません<br>
+種類を確かめた値だけが、中身を読める型になります
 </p>
 
 ---
 
-# そこに文字列を渡すと
+# TypeScriptで書くと
 
-```sh
-$ node --allow-natives-syntax --trace-deopt deopt.js | grep -o 'reason: [^)]*'
-reason: not a Smi
+```ts
+const add = (lhs: unknown, rhs: unknown) => {
+  if (typeof lhs === "number" && typeof rhs === "number") {
+    return lhs + rhs;
+  }
+  if (typeof lhs === "string" && typeof rhs === "string") {
+    return lhs + rhs;
+  }
+};
 ```
 
 <p class="lede">
-「Smiじゃない」という理由で、最適化したコードを捨てます<br>
-何でも受け取れる元のコードに戻ります
+<code>unknown</code> を <code>typeof</code> で絞り込むのと同じ形です<br>
+V8の中の値は、TypeScriptでいうと <code>any</code> より <code>unknown</code> に近いです
 </p>
 
 ---
 
 <p class="lead-q">
-V8は値を1ワードのanyとして持って<br>使うたびに中身を調べています
+じゃあundefinedやnullは<br>どこにある？
 </p>
 
-<p class="lede">調べる回数を減らすために、見た型を覚えています</p>
+---
+
+# undefinedの置き場所
+
+<div class="code-sm">
+
+```sh
+$ node --allow-natives-syntax -e '%DebugPrint(undefined); %DebugPrint(null); %DebugPrint(true)' | grep '^DebugPrint'
+DebugPrint: 0x2c9d397c0011: [Oddball] in ReadOnlySpace: #undefined
+DebugPrint: 0x2c9d397c0041: [Oddball] in ReadOnlySpace: #null
+DebugPrint: 0x2c9d397c00b1: [Oddball] in ReadOnlySpace: #true
+```
+
+</div>
+
+<p class="lede">
+<code>undefined</code> も <code>null</code> も <code>true</code> も、メモリに置いたオブジェクトです<br>
+V8ではOddballと呼びます
+</p>
+
+<p class="lede">読み取り専用の領域に1個ずつあって、変数に入るのはその置き場所です</p>
+
+---
+
+# Oddballが持つtypeofの答え
+
+| Oddball     | type_of       |
+| ----------- | ------------- |
+| `undefined` | `"undefined"` |
+| `null`      | `"object"`    |
+| `true`      | `"boolean"`   |
+| `false`     | `"boolean"`   |
+
+<p class="lede">Oddballは、<code>typeof</code> の答えを <code>type_of</code> というフィールドに持っています</p>
+
+---
+
+# typeofのC++
+
+<div class="code-sm">
+
+```cpp
+// src/objects/objects.cc
+Handle<String> Object::TypeOf(Isolate* isolate, DirectHandle<Object> object) {
+  if (IsNumber(*object)) return isolate->factory()->number_string();
+  if (IsOddball(*object))
+    return handle(Cast<Oddball>(*object)->type_of(), isolate);
+  if (IsUndetectable(*object)) {
+    return isolate->factory()->undefined_string();
+  }
+  if (IsString(*object)) return isolate->factory()->string_string();
+  if (IsSymbol(*object)) return isolate->factory()->symbol_string();
+  if (IsBigInt(*object)) return isolate->factory()->bigint_string();
+  if (IsCallable(*object)) return isolate->factory()->function_string();
+  return isolate->factory()->object_string();
+}
+```
+
+</div>
+
+<p class="lede">
+Oddballだとわかったら、<code>Cast&lt;Oddball&gt;</code> して <code>type_of</code> を読んでいます<br>
+<code>typeof null</code> が <code>"object"</code> になるのは、V8ではここです
+</p>
+
+---
+
+<p class="lead-q">
+V8はどの値も同じ型で持って<br>使うたびに種類を調べて、C++の型に変えています
+</p>
 
 ---
 
 # 参考資料
 
 <ul class="refs">
-  <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/objects/tagged.h">src/objects/tagged.h</a></li>
-  <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/builtins/base.tq">src/builtins/base.tq</a></li>
-  <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/objects/heap-object.tq">src/objects/heap-object.tq</a></li>
-  <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/objects/map.h">src/objects/map.h</a></li>
-  <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/objects/oddball.tq">src/objects/oddball.tq</a></li>
-  <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/heap/setup-heap-internal.cc">src/heap/setup-heap-internal.cc</a></li>
-  <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/codegen/code-stub-assembler.cc">src/codegen/code-stub-assembler.cc</a></li>
-  <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/objects/objects.cc">src/objects/objects.cc</a></li>
-  <li>V8: <a href="https://chromium.googlesource.com/v8/v8/+/refs/heads/main/src/common/globals.h">src/common/globals.h</a></li>
-  <li>V8 Blog: <a href="https://v8.dev/blog/pointer-compression">Pointer Compression in V8</a></li>
+  <li>V8 14.6: <a href="https://github.com/nodejs/node/blob/v26.15.0/deps/v8/src/objects/tagged.h">src/objects/tagged.h</a></li>
+  <li>V8 14.6: <a href="https://github.com/nodejs/node/blob/v26.15.0/deps/v8/include/v8-internal.h">include/v8-internal.h</a></li>
+  <li>V8 14.6: <a href="https://github.com/nodejs/node/blob/v26.15.0/deps/v8/src/objects/heap-object.tq">src/objects/heap-object.tq</a></li>
+  <li>V8 14.6: <a href="https://github.com/nodejs/node/blob/v26.15.0/deps/v8/src/objects/casting.h">src/objects/casting.h</a></li>
+  <li>V8 14.6: <a href="https://github.com/nodejs/node/blob/v26.15.0/deps/v8/src/objects/objects.cc">src/objects/objects.cc</a></li>
+  <li>V8 14.6: <a href="https://github.com/nodejs/node/blob/v26.15.0/deps/v8/src/objects/oddball.tq">src/objects/oddball.tq</a></li>
+  <li>V8 14.6: <a href="https://github.com/nodejs/node/blob/v26.15.0/deps/v8/src/heap/setup-heap-internal.cc">src/heap/setup-heap-internal.cc</a></li>
 </ul>
 
 ---
