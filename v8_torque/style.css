@@ -16,6 +16,7 @@
 
 html,
 body,
+.slidev-slide-content,
 .slidev-page,
 .slidev-layout {
   background: #ffffff !important;
