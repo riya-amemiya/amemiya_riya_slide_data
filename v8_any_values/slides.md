@@ -4,8 +4,8 @@ background: white
 title: V8がなぜJSの値をanyのように扱えるのか
 info: |
   JavaScriptの変数には、数値も文字列もオブジェクトもundefinedも入ります。
-  そのJavaScriptを動かすV8は、変数の型をコンパイルの時点で決めるC++で書かれています。
-  V8がどの値も同じ型で持ち、使うたびに種類を調べてC++の型に変える仕組みを、Node.jsの出力とV8のソースで追います。
+  そのJavaScriptを動かすV8は、変数の型がコンパイル時に決まるC++で書かれています。
+  V8がどの値も同じ型で持ち、使うたびに種類を調べてCastする仕組みを、Node.jsの出力とV8のソースで追います。
 layout: center
 defaults:
   layout: center
@@ -15,7 +15,7 @@ transition: slide-left
 mdc: true
 seoMeta:
   ogImage: auto
-  ogDescription: "V8がどの値も同じ型で持ち、使うたびに種類を調べてC++の型に変える仕組みを、Node.jsの出力とV8のソースで追います。"
+  ogDescription: "V8がどの値も同じ型で持ち、使うたびに種類を調べてCastする仕組みを、Node.jsの出力とV8のソースで追います。"
 events:
   - name: "TSKaigi Mashup #6 × 五反田.ts｜初登壇歓迎！忘年LT会"
     url: https://tskaigi.connpass.com/event/414192/
@@ -99,7 +99,7 @@ main.cpp:3:7: error: assigning to 'int' from incompatible type 'const char[3]'
 ```
 
 <p class="lede">
-C++では、変数の型をコンパイルの時点で決めます<br>
+C++では、変数の型はコンパイル時に決まります<br>
 <code>int</code> の変数に文字列を入れると、コンパイルが通りません
 </p>
 
@@ -130,28 +130,25 @@ V8の中では、JavaScriptのどの値も <code>Tagged&lt;Object&gt;</code> と
 # `Tagged<Object>` の中身
 
 <div class="tag-fig">
-  <div class="tag-mode">Node.js 26では64bitの数が1個</div>
+  <div class="tag-mode">Node.js 26では64bitの値が1個</div>
   <div class="tag-row">
-    <div class="tag-name">小さな整数</div>
-    <div class="word"><div class="pay">32bitの整数</div><div class="tag half">下位32bitはすべて0</div></div>
+    <div class="tag-name">Smi</div>
+    <div class="word"><div class="pay">整数</div><div class="tag">0</div></div>
   </div>
   <div class="tag-row">
-    <div class="tag-name">それ以外</div>
-    <div class="word"><div class="pay">メモリ上の置き場所</div><div class="tag">1</div></div>
+    <div class="tag-name">ポインタ</div>
+    <div class="word"><div class="pay">ヒープ上のアドレス</div><div class="tag">1</div></div>
   </div>
 </div>
 
 <p class="lede">
-小さな整数は、この数の中にそのまま入れます<br>
-V8ではSmiと呼びます<br>
-それ以外の値はメモリに置いて、その置き場所を入れます
+Smiは小さな整数で、値がそのまま入ります<br>
+それ以外はヒープに置いて、そこへのポインタが入ります
 </p>
 
-<p class="lede">末尾のビットが0なら整数、1なら置き場所です</p>
+<p class="lede">ポインタは、ヒープのどこにあるかを表す値です</p>
 
----
-
-<AnyAnimation />
+<p class="lede">V8は末尾の1ビットをタグにしていて、0ならSmi、1ならポインタです</p>
 
 ---
 
@@ -170,14 +167,14 @@ DebugPrint: 0x32fc8a76d421: [JS_OBJECT_TYPE]
 </div>
 
 <p class="lede">
-<code>1</code> はSmiと表示されます<br>
-<code>1.5</code> と文字列とオブジェクトは、置き場所が表示されます<br>
-置き場所はどれも奇数、つまり末尾のビットが1です
+<code>1</code> はSmiです<br>
+<code>1.5</code> は整数ではないので、ヒープに置かれます<br>
+文字列とオブジェクトもヒープにあって、<code>0x</code> から始まる値がポインタです
 </p>
 
 ---
 
-# 置き場所の先
+# ポインタの先
 
 <div class="heap-fig">
   <div>
@@ -201,11 +198,11 @@ DebugPrint: 0x32fc8a76d421: [JS_OBJECT_TYPE]
 </div>
 
 <p class="lede">
-メモリに置いた値は、先頭にMapの置き場所を持っています<br>
-Mapには、その値の種類が書いてあります
+ヒープのオブジェクトは、先頭にMapへのポインタを持っています<br>
+Mapの <code>instance_type</code> を読めば、種類がわかります
 </p>
 
-<p class="lede">末尾のビットとMapを読めば、どの値でも種類がわかります</p>
+<p class="lede">タグとMapを読めば、どの値でも種類がわかります</p>
 
 ---
 
@@ -234,33 +231,33 @@ if (IsNumber(*lhs) && IsNumber(*rhs)) {
 </div>
 
 <p class="lede">
-<code>lhs</code> と <code>rhs</code> が、足し算の左と右の値です<br>
-<code>IsNumber</code> で数値だとわかったら、<code>Cast&lt;Number&gt;</code> で数値の型に変えてから足しています<br>
+<code>lhs</code> が左辺、<code>rhs</code> が右辺です<br>
+<code>IsNumber</code> で数値だとわかったら、<code>Cast&lt;Number&gt;</code> してから足しています<br>
 文字列も同じで、<code>IsString</code> のあとに <code>Cast&lt;String&gt;</code> です
 </p>
 
 ---
 
-# 調べる前と調べたあと
+# Castの前とあと
 
 <div class="cast-fig">
   <div class="cast-cell">
     <div class="cast-type">Tagged&lt;Object&gt;</div>
-    <div class="cast-note">中身を読むコードは<br>コンパイルできない</div>
+    <div class="cast-note">-&gt;length() は<br>コンパイルエラー</div>
   </div>
   <div class="cast-step">
-    <div class="cast-how">IsStringで確かめて<br>Cast&lt;String&gt;</div>
+    <div class="cast-how">IsStringで調べて<br>Cast&lt;String&gt;</div>
     <div class="cast-arrow">→</div>
   </div>
   <div class="cast-cell done">
     <div class="cast-type">Tagged&lt;String&gt;</div>
-    <div class="cast-note">文字列として読める</div>
+    <div class="cast-note">-&gt;length() が呼べる</div>
   </div>
 </div>
 
 <p class="lede">
-<code>Tagged&lt;Object&gt;</code> のままでは、整数なのか置き場所なのかも決まっていません<br>
-種類を確かめた値だけが、中身を読める型になります
+<code>Tagged&lt;Object&gt;</code> は、Smiかポインタかもわからない型です<br>
+<code>Cast&lt;String&gt;</code> すると、Stringのメソッドを呼べる型になります
 </p>
 
 ---
@@ -279,7 +276,7 @@ const add = (lhs: unknown, rhs: unknown) => {
 ```
 
 <p class="lede">
-<code>unknown</code> を <code>typeof</code> で絞り込むのと同じ形です<br>
+<code>unknown</code> を <code>typeof</code> で絞り込むのと同じです<br>
 V8の中の値は、TypeScriptでいうと <code>any</code> より <code>unknown</code> に近いです
 </p>
 
@@ -291,7 +288,7 @@ V8の中の値は、TypeScriptでいうと <code>any</code> より <code>unknown
 
 ---
 
-# undefinedの置き場所
+# undefinedもヒープにある
 
 <div class="code-sm">
 
@@ -305,11 +302,9 @@ DebugPrint: 0x2c9d397c00b1: [Oddball] in ReadOnlySpace: #true
 </div>
 
 <p class="lede">
-<code>undefined</code> も <code>null</code> も <code>true</code> も、メモリに置いたオブジェクトです<br>
-V8ではOddballと呼びます
+<code>undefined</code>、<code>null</code>、<code>true</code>、<code>false</code> は、Oddballというオブジェクトです<br>
+読み取り専用の領域に1個ずつ置いてあって、変数に入るのはそこへのポインタです
 </p>
-
-<p class="lede">読み取り専用の領域に1個ずつあって、変数に入るのはその置き場所です</p>
 
 ---
 
@@ -357,7 +352,7 @@ Oddballだとわかったら、<code>Cast&lt;Oddball&gt;</code> して <code>typ
 ---
 
 <p class="lead-q">
-V8はどの値も同じ型で持って<br>使うたびに種類を調べて、C++の型に変えています
+V8はどの値も同じ型で持って<br>使うたびに種類を調べて、Castしています
 </p>
 
 ---
