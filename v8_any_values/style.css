@@ -251,9 +251,6 @@ code {
   color: #fff;
   font-family: "PT Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.slidev-layout .word .tag.half {
-  width: 50%;
-}
 
 .slidev-layout .heap-fig {
   display: grid;
