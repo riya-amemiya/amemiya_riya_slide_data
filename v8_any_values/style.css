@@ -308,6 +308,33 @@ code {
   margin-top: 2px;
 }
 
+.slidev-layout .ptr-fig {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  margin: 12px 0 20px;
+}
+.slidev-layout .ptr-var {
+  width: 140px;
+  padding: 8px 6px;
+  border: 2px solid #3984fd;
+  border-radius: 8px;
+  background: #3984fd;
+  color: #fff;
+  text-align: center;
+  font-size: 0.75em;
+  font-weight: 700;
+}
+.slidev-layout .ptr-heap {
+  width: 420px;
+}
+.slidev-layout .ptr-heap .hcell:first-child {
+  border-left: none;
+}
+.slidev-layout .ptr-heap .hcell.hit {
+  background: #b5d0fb;
+}
+
 .slidev-layout .cast-fig {
   display: flex;
   align-items: center;

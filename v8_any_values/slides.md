@@ -127,6 +127,36 @@ V8の中では、JavaScriptのどの値も <code>Tagged&lt;Object&gt;</code> と
 
 ---
 
+# ヒープとポインタ
+
+<div class="ptr-fig">
+  <div>
+    <div class="hobj-name">変数 x</div>
+    <div class="ptr-var">ポインタ</div>
+  </div>
+  <div class="cast-arrow">→</div>
+  <div>
+    <div class="hobj-name">ヒープ</div>
+    <div class="hcells ptr-heap"><div class="hcell">1.5</div><div class="hcell hit">"hi"</div><div class="hcell">{}</div></div>
+  </div>
+</div>
+
+<p class="lede">
+<code>Tagged&lt;Object&gt;</code> の中身には、ヒープとポインタが出てきます
+</p>
+
+<p class="lede">
+ヒープは、実行中に作ったデータを置いておくメモリの領域です<br>
+文字列やオブジェクトの中身は、ヒープに置かれます
+</p>
+
+<p class="lede">
+ポインタは、ヒープのどこに置いたかを表すアドレスです<br>
+JavaScriptでいう参照に近いものです
+</p>
+
+---
+
 # `Tagged<Object>` の中身
 
 <div class="tag-fig">
@@ -145,8 +175,6 @@ V8の中では、JavaScriptのどの値も <code>Tagged&lt;Object&gt;</code> と
 Smiは小さな整数で、値がそのまま入ります<br>
 それ以外はヒープに置いて、そこへのポインタが入ります
 </p>
-
-<p class="lede">ポインタは、ヒープのどこにあるかを表す値です</p>
 
 <p class="lede">V8は末尾の1ビットをタグにしていて、0ならSmi、1ならポインタです</p>
 
@@ -170,6 +198,23 @@ DebugPrint: 0x32fc8a76d421: [JS_OBJECT_TYPE]
 <code>1</code> はSmiです<br>
 <code>1.5</code> は整数ではないので、ヒープに置かれます<br>
 文字列とオブジェクトもヒープにあって、<code>0x</code> から始まる値がポインタです
+</p>
+
+---
+
+# V8のMap
+
+<p class="lede">ポインタの先を読むと、Mapというものが出てきます</p>
+
+| JavaScriptの `Map`               | V8のMap                              |
+| -------------------------------- | ------------------------------------ |
+| `new Map()` で作る               | V8がオブジェクトごとに持たせる       |
+| キーと値を入れておくコレクション | そのオブジェクトの種類を記録したもの |
+| JavaScriptのコードから使う       | JavaScriptのコードからは見えない     |
+
+<p class="lede">
+名前は同じですが、JavaScriptの <code>Map</code> とは別のものです<br>
+ここから先のMapは、V8のMapのことです
 </p>
 
 ---
