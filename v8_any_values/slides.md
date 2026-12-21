@@ -39,6 +39,10 @@ highlighter: shiki
   <div class="byline">西 悠太 <span class="venue">/ 株式会社ダイニー</span></div>
 </div>
 
+<!--
+「V8がなぜJSの値をanyのように扱えるのか」というタイトルで話します。
+-->
+
 ---
 
 <h1 style="margin-bottom:20px">自己紹介</h1>
@@ -54,6 +58,13 @@ highlighter: shiki
   <img class="avatar" src="/icon.png" alt="プロフィール画像" />
 </div>
 
+<!--
+西悠太です。
+ダイニーでPlatform Engineerをしています。
+TSKaigiのスタッフもしています。
+V8にパッチを送るのが好きで、今日はそのV8の中の話をします。
+-->
+
 ---
 
 ```ts
@@ -68,6 +79,14 @@ TypeScriptでこれを書くと、レビューで止められると思います<
 でもJavaScriptの変数は、もともと全部これです
 </p>
 
+<!--
+anyの変数に、数値、文字列、オブジェクト、undefinedを順に入れています。
+TypeScriptを書いている方なら、このコードはレビューで止めると思います。
+でもJavaScriptの変数は、もともと全部これです。
+型を書かないだけで、何でも入ります。
+今日は、このコードを動かす側の話です。
+-->
+
 ---
 
 # JavaScriptを動かすV8
@@ -78,6 +97,13 @@ ChromeにもNode.jsにも入っています
 </p>
 
 <p class="lede">そのV8は、C++で書かれています</p>
+
+<!--
+このコードを動かすのは、V8というJavaScriptエンジンです。
+ChromeにもNode.jsにも入っているので、みなさんも毎日使っています。
+そのV8は、C++で書かれています。
+先に、C++の変数がどういうものかを見ておきます。
+-->
 
 ---
 
@@ -103,11 +129,25 @@ C++では、変数の型はコンパイル時に決まります<br>
 <code>int</code> の変数に文字列を入れると、コンパイルが通りません
 </p>
 
+<!--
+C++のコードです。
+intの変数nに1を入れて、そのあと文字列を入れています。
+これをコンパイルすると、下のエラーになります。
+C++では変数の型がコンパイル時に決まるので、intの変数に文字列は入りません。
+TypeScriptで、numberの変数に文字列を代入したときと同じです。
+-->
+
 ---
 
 <p class="lead-q">
 型が決まっているC++で<br>何でも入る変数をどう作るんだろう？
 </p>
+
+<!--
+そうすると、不思議なことがあります。
+JavaScriptの変数には何でも入るのに、それを動かすV8は、型が決まっているC++で書かれています。
+V8は、何でも入る変数をどう作っているんでしょうか。
+-->
 
 ---
 
@@ -124,6 +164,56 @@ C++では、変数の型はコンパイル時に決まります<br>
 V8の中では、JavaScriptのどの値も <code>Tagged&lt;Object&gt;</code> という1つの型に入ります<br>
 <code>x</code> に何を入れても、C++から見た型は変わっていません
 </p>
+
+<!--
+答えはこの表です。
+V8の中では、JavaScriptのどの値もTagged<Object>という1つの型に入ります。
+1も、"hi"も、オブジェクトも、undefinedも、全部Tagged<Object>です。
+xに何を入れても、C++から見た型は変わっていません。
+だからコンパイルが通ります。
+では、このTagged<Object>の中身は何でしょうか。
+その前に、言葉を2つだけ説明します。
+-->
+
+---
+
+# ヒープとポインタ
+
+<div class="ptr-fig">
+  <div>
+    <div class="hobj-name">変数 x</div>
+    <div class="ptr-var">ポインタ</div>
+  </div>
+  <div class="cast-arrow">→</div>
+  <div>
+    <div class="hobj-name">ヒープ</div>
+    <div class="hcells ptr-heap"><div class="hcell">1.5</div><div class="hcell hit">"hi"</div><div class="hcell">{}</div></div>
+  </div>
+</div>
+
+<p class="lede">
+<code>Tagged&lt;Object&gt;</code> の中身には、ヒープとポインタが出てきます
+</p>
+
+<p class="lede">
+ヒープは、実行中に作ったデータを置いておくメモリの領域です<br>
+文字列やオブジェクトの中身は、ヒープに置かれます
+</p>
+
+<p class="lede">
+ポインタは、ヒープのどこに置いたかを表すアドレスです<br>
+JavaScriptでいう参照に近いものです
+</p>
+
+<!--
+ヒープとポインタです。
+ヒープは、プログラムが実行中に作ったデータを置いておくメモリの領域です。
+文字列やオブジェクトの中身は、このヒープに置かれます。
+ポインタは、ヒープのどこに置いたかを表すアドレスです。
+図では、"hi"の中身はヒープにあって、変数xにはそこへのポインタが入っています。
+JavaScriptでオブジェクトを変数に入れると参照が入る、というのと近い話です。
+この2つを使って、Tagged<Object>の中身を見ます。
+-->
 
 ---
 
@@ -146,9 +236,19 @@ Smiは小さな整数で、値がそのまま入ります<br>
 それ以外はヒープに置いて、そこへのポインタが入ります
 </p>
 
-<p class="lede">ポインタは、ヒープのどこにあるかを表す値です</p>
-
 <p class="lede">V8は末尾の1ビットをタグにしていて、0ならSmi、1ならポインタです</p>
+
+<!--
+Tagged<Object>の中身は、Node.js 26では64bitの値が1個です。
+そこに入るものは2種類あります。
+1つ目はSmiです。
+Smiは小さな整数で、値がそのまま入ります。
+2つ目はポインタです。
+Smiではない値はヒープに置いて、そこへのポインタが入ります。
+どちらが入っているかは、末尾の1ビットでわかります。
+V8はこの1ビットをタグにしていて、0ならSmi、1ならポインタです。
+実際にNode.jsで確かめてみます。
+-->
 
 ---
 
@@ -171,6 +271,44 @@ DebugPrint: 0x32fc8a76d421: [JS_OBJECT_TYPE]
 <code>1.5</code> は整数ではないので、ヒープに置かれます<br>
 文字列とオブジェクトもヒープにあって、<code>0x</code> から始まる値がポインタです
 </p>
+
+<!--
+Node.jsにallow-natives-syntaxというフラグを付けると、%DebugPrintという関数が使えます。
+V8がその値をどう持っているかを表示する関数です。
+1は、Smiと出ています。
+1.5は整数ではないので、HeapNumberというオブジェクトとしてヒープに置かれています。
+文字列の"hi"とオブジェクトもヒープにあります。
+行の先頭にある、0xから始まる値がポインタです。
+ここまでで、Smiかポインタかはわかりました。
+でもポインタだとわかっただけでは、その先が数値なのか文字列なのかオブジェクトなのかは、まだわかりません。
+-->
+
+---
+
+# V8のMap
+
+<p class="lede">ポインタの先を読むと、Mapというものが出てきます</p>
+
+| JavaScriptの `Map`               | V8のMap                              |
+| -------------------------------- | ------------------------------------ |
+| `new Map()` で作る               | V8がオブジェクトごとに持たせる       |
+| キーと値を入れておくコレクション | そのオブジェクトの種類を記録したもの |
+| JavaScriptのコードから使う       | JavaScriptのコードからは見えない     |
+
+<p class="lede">
+名前は同じですが、JavaScriptの <code>Map</code> とは別のものです<br>
+ここから先のMapは、V8のMapのことです
+</p>
+
+<!--
+それを知るために、ポインタの先を読みます。
+すると、Mapというものが出てきます。
+TypeScriptを書いていると、Mapと聞いてnew Map()を思い浮かべると思いますが、それとは別のものです。
+JavaScriptのMapは、キーと値を入れておくコレクションです。
+V8のMapは、V8がオブジェクトごとに持たせている、そのオブジェクトの種類を記録したものです。
+JavaScriptのコードからは見えません。
+ここから先でMapと言ったら、V8のMapのことです。
+-->
 
 ---
 
@@ -204,11 +342,27 @@ Mapの <code>instance_type</code> を読めば、種類がわかります
 
 <p class="lede">タグとMapを読めば、どの値でも種類がわかります</p>
 
+<!--
+ヒープのオブジェクトは、先頭にMapへのポインタを持っています。
+図の青いmapのところです。
+その先のMapには、instance_typeというフィールドがあります。
+HeapNumberならHEAP_NUMBER_TYPE、オブジェクトならJS_OBJECT_TYPEというように、種類が入っています。
+文字列は名前が長いですが、文字列の種類の1つです。
+タグを読めばSmiかポインタかがわかって、ポインタならMapを読めば種類がわかります。
+これで、どの値でも種類がわかるようになりました。
+-->
+
 ---
 
 <p class="lead-q">
 種類がわかったあと<br>C++の型はどうするの？
 </p>
+
+<!--
+ただ、ここまでは実行時に種類を調べられる、という話です。
+C++から見た型は、まだTagged<Object>のままです。
+種類がわかったあと、C++の型はどうするんでしょうか。
+-->
 
 ---
 
@@ -236,6 +390,15 @@ if (IsNumber(*lhs) && IsNumber(*rhs)) {
 文字列も同じで、<code>IsString</code> のあとに <code>Cast&lt;String&gt;</code> です
 </p>
 
+<!--
+JavaScriptのa + bを処理する、V8のコードの一部です。
+lhsが左辺、rhsが右辺です。
+まずIsNumberで、両方が数値かを調べています。
+数値だとわかったら、Cast<Number>してから足しています。
+文字列も同じで、IsStringで調べたあとにCast<String>して、連結しています。
+調べてからCastする、という順番です。
+-->
+
 ---
 
 # Castの前とあと
@@ -260,6 +423,15 @@ if (IsNumber(*lhs) && IsNumber(*rhs)) {
 <code>Cast&lt;String&gt;</code> すると、Stringのメソッドを呼べる型になります
 </p>
 
+<!--
+Castの前とあとで、何が変わるのかです。
+Tagged<Object>は、Smiかポインタかもわからない型です。
+なので、文字列の長さを取るlength()を呼ぼうとすると、コンパイルエラーになります。
+IsStringで調べてCast<String>すると、Tagged<String>という型になります。
+こちらはStringのメソッドが呼べます。
+中の値は同じままで、C++から見た型だけが変わっています。
+-->
+
 ---
 
 # TypeScriptで書くと
@@ -280,11 +452,24 @@ const add = (lhs: unknown, rhs: unknown) => {
 V8の中の値は、TypeScriptでいうと <code>any</code> より <code>unknown</code> に近いです
 </p>
 
+<!--
+TypeScriptを書いている方には、見覚えのある形だと思います。
+unknownの値をtypeofで調べると、そのifの中ではnumberやstringとして扱えます。
+V8がやっていることは、この絞り込みと同じです。
+タイトルではanyと言いましたが、V8の中の値は、anyよりunknownに近いです。
+調べるまでメソッドを呼べない、という点が同じです。
+-->
+
 ---
 
 <p class="lead-q">
 じゃあundefinedやnullは<br>どこにある？
 </p>
+
+<!--
+ここまで、数値と文字列とオブジェクトを見てきました。
+じゃあundefinedやnullは、どこにあるんでしょうか。
+-->
 
 ---
 
@@ -306,6 +491,15 @@ DebugPrint: 0x2c9d397c00b1: [Oddball] in ReadOnlySpace: #true
 読み取り専用の領域に1個ずつ置いてあって、変数に入るのはそこへのポインタです
 </p>
 
+<!--
+これも%DebugPrintで確かめます。
+undefinedもnullもtrueも、0xから始まるポインタが出ています。
+これらもヒープにあるオブジェクトで、V8ではOddballと呼んでいます。
+falseもOddballです。
+ReadOnlySpaceと出ているとおり、読み取り専用の領域に1個ずつ置いてあります。
+変数にundefinedを入れると、そのOddballへのポインタが入ります。
+-->
+
 ---
 
 # Oddballが持つtypeofの答え
@@ -318,6 +512,12 @@ DebugPrint: 0x2c9d397c00b1: [Oddball] in ReadOnlySpace: #true
 | `false`     | `"boolean"`   |
 
 <p class="lede">Oddballは、<code>typeof</code> の答えを <code>type_of</code> というフィールドに持っています</p>
+
+<!--
+Oddballは、typeofの答えをtype_ofというフィールドに持っています。
+undefinedなら"undefined"、trueとfalseなら"boolean"です。
+そしてnullのtype_ofは、"object"です。
+-->
 
 ---
 
@@ -349,11 +549,25 @@ Oddballだとわかったら、<code>Cast&lt;Oddball&gt;</code> して <code>typ
 <code>typeof null</code> が <code>"object"</code> になるのは、V8ではここです
 </p>
 
+<!--
+typeofを処理するV8のコードです。
+上から順に、IsNumber、IsOddballと種類を調べています。
+Oddballだとわかったら、Cast<Oddball>してtype_ofを読んで、そのまま返しています。
+typeof nullが"object"になるのは、V8ではここです。
+ここでも、調べてからCastしています。
+-->
+
 ---
 
 <p class="lead-q">
 V8はどの値も同じ型で持って<br>使うたびに種類を調べて、Castしています
 </p>
+
+<!--
+V8は、JavaScriptのどの値もTagged<Object>という同じ型で持っています。
+そして使うたびに、タグとMapで種類を調べて、Castしています。
+型を書かないJavaScriptを、型が決まっているC++で動かせるのは、この仕組みがあるからです。
+-->
 
 ---
 
@@ -369,6 +583,15 @@ V8はどの値も同じ型で持って<br>使うたびに種類を調べて、Ca
   <li>V8 14.6: <a href="https://github.com/nodejs/node/blob/v26.15.0/deps/v8/src/heap/setup-heap-internal.cc">src/heap/setup-heap-internal.cc</a></li>
 </ul>
 
+<!--
+今日見せたコードは、Node.js 26に入っているV8 14.6のものです。
+読んだファイルはここに載せています。
+-->
+
 ---
 
 # ご清聴ありがとうございました
+
+<!--
+ご清聴ありがとうございました。
+-->
